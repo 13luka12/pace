@@ -1,0 +1,3 @@
+{ "name": "pace-tests", "private": true,
+  "scripts": { "test": "node engine.test.js && node pace.engine.test.js && node store.test.js && node pace.ui.test.js && node pace.multi.test.js && node pace.sim.test.js" },
+  "devDependencies": { "jsdom": "^24.0.0", "fake-indexeddb": "^6.0.0" } }
