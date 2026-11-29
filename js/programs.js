@@ -24,6 +24,18 @@
   ];
   var PROGRAMS = [
     {
+      id: 'prehab', builtin: true, calendar: true, fromWeek: -1, toWeek: 0, perWeek: 6, weeks: 2, next: 'rehab-1', group: 'Rehab at home',
+      name: 'Prep: Before surgery', short: 'The 1–2 weeks before surgery',
+      desc: 'Keeps you moving and rehearses the exercises you\'ll do straight after surgery, so they feel familiar when you\'re sore. Gentle walking keeps fitness up, and leg and calf work helps with POTS. Nothing here should bring on your arm symptoms.',
+      restrictions: ['Avoid what brings on your arm symptoms: overhead reaching, carrying bags, long phone holds', 'Keep walks gentle. Arrive at surgery rested, not tired', 'Follow your hospital\'s pre-op instructions (fasting, medicines, fluids)'],
+      notes: [REHAB_NOTE, 'Getting a bit fitter before major surgery is linked to fewer complications and faster recovery, though most of that research is longer programs before other operations. A week or two is mainly about rehearsal and staying active.'],
+      days: [{ id: 'A', name: 'Pre-surgery prep', focus: 'Practise rehab · legs · walk', slots: [
+        s('breathing', 2, 8, 8, 20), s('chin_tuck', 2, 10, 10, 20), s('shoulder_blade_squeeze', 2, 10, 10, 20), s('shoulder_roll', 2, 10, 10, 20),
+        s('table_slide', 2, 10, 10, 30), s('hand_wrist', 1, 10, 10, 20), s('bed_exit', 1, 3, 3, 30), s('sit_to_stand', 2, 10, 10, 60),
+        s('glute_bridge', 2, 10, 10, 45), s('heel_raise_home', 2, 15, 15, 45), s('walk', 1, 20, 20, 30)
+      ] }]
+    },
+    {
       id: 'rehab-1', builtin: true, calendar: true, fromWeek: 1, toWeek: 2, perWeek: 6, weeks: 2, next: 'rehab-2', group: 'Rehab at home',
       name: 'Rehab 1: Protect', short: 'Weeks 1–2 after surgery',
       desc: 'Gentle daily movement while the surgery heals: breathing, neck and hand mobility, small shoulder movements with the arm supported, and short walks. Nothing is lifted.',

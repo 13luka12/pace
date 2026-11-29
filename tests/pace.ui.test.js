@@ -8,7 +8,7 @@ const iso = ms => { const d = new Date(ms); return d.getFullYear() + '-' + Strin
   const setDate = (api, ms) => { const el = api.$('#set-surgery'); el.value = iso(ms); el.dispatchEvent(new api.w.Event('change', { bubbles: true })); };
   t('boots clean', A.errors.length === 0, A.errors);
   t('three tabs only', A.$$('.nav-i').length === 3 && A.$$('.nav-i').map(b => b.textContent).join() === 'Today,Plan,More');
-  t('welcome + grouped plan', A.text().includes('Rehab at home') && A.text().includes('Gym (after rehab)') && A.$$('[data-act="open-program"]').length === 5);
+  t('welcome + grouped plan', A.text().includes('Rehab at home') && A.text().includes('Gym (after rehab)') && A.$$('[data-act="open-program"]').length === 6);
   t('safety guidance on first run', !!A.$('.safety'));
 
   // rehab 1 needs a surgery date
@@ -112,6 +112,17 @@ const iso = ms => { const d = new Date(ms); return d.getFullYear() + '-' + Strin
   A.click('[data-act="info"]');
   t('how-to sheet: steps/tips/avoid, no muscle map', A.$$('.steps li').length === 3 && !A.$('.bodymap') && A.text().includes('Avoid'));
   A.click('.sheet-bg'); A.confirm('[data-act="discard"]'); await A.settle();
+
+  // prep before surgery
+  A.click('[data-act="nav"][data-v="more"]'); setDate(A, Date.now() + 8 * DAY); await A.settle();
+  A.click('[data-act="nav"][data-v="programs"]'); A.click('[data-act="open-program"][data-id="prehab"]'); A.click('[data-act="start-run"]'); await A.settle();
+  t('prep: "Surgery in 8 days"', A.text().includes('Surgery in 8 days') && A.text().includes('Prep: Before surgery'));
+  t('prep: remember card', A.text().includes('overhead reaching'));
+  A.click('[data-act="start-session"]'); A.click('[data-act="ci-start"]'); await A.settle();
+  t('prep session includes bed-exit practice', A.state().active.exercises.some(e => e.exId === 'bed_exit'));
+  A.confirm('[data-act="discard"]'); await A.settle();
+  A.click('[data-act="nav"][data-v="more"]'); setDate(A, Date.now()); await A.settle(); A.click('[data-act="nav"][data-v="home"]');
+  t('surgery day offers Rehab 1', A.text().includes('Move on to Rehab 1'));
 
   // storage separation & persistence
   t('own storage key', dev.ls.getItem('pace:state') && dev.ls.getItem('b2:state') === null);

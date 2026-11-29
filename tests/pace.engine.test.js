@@ -45,7 +45,7 @@ t('gap warning at 5 days, not 4', !E.insights({ sessions: [mk('g', now - 4 * DAY
 const st = E.stats({ sessions: [mk('x', now, [lp(60, 12)], { mode: 'gentle', checkin: {} })], runs: [] }, PROGRAMS, now);
 t('pace badges used', E.badgeList() === E.PACE_BADGES);
 t('Listened to Your Body badge', E.earnedBadges(st).indexOf('listen') > -1 && E.earnedBadges(st).indexOf('first') > -1);
-const gym = PROGRAMS.filter(p => !p.calendar), rehab = PROGRAMS.filter(p => p.calendar);
+const gym = PROGRAMS.filter(p => !p.calendar), rehab = PROGRAMS.filter(p => p.calendar && p.fromWeek >= 1), prep = PROGRAMS.find(p => p.id === 'prehab');
 t('Pace 1 has no standing exercises', gym[0].days.every(d => d.slots.every(s => !EX[s.exId].standing)));
 t('standing exercises all have seated swaps', PROGRAMS.every(p => p.days.every(d => d.slots.every(s => !EX[s.exId].standing || EX[EX[s.exId].seatedAlt]))));
 t('gym sessions start with recumbent cardio', gym.every(p => p.days.every(d => EX[d.slots[0].exId].cardio)));
@@ -57,6 +57,13 @@ const UNSAFE = ['lat_pulldown', 'machine_shoulder_press', 'ohp', 'seated_db_pres
 const used = []; PROGRAMS.forEach(p => p.days.forEach(d => d.slots.forEach(s => used.push(s.exId))));
 t('no TOS-unsafe exercises in any program', used.every(id => UNSAFE.indexOf(id) < 0), used.filter(id => UNSAFE.indexOf(id) > -1));
 t('rehab covers weeks 1–8 with no gaps', rehab.length === 3 && rehab[0].fromWeek === 1 && rehab[2].toWeek === 8 && rehab[1].fromWeek === rehab[0].toWeek + 1 && rehab[2].fromWeek === rehab[1].toWeek + 1);
+t('prep covers the 2 weeks before surgery and leads into rehab 1', prep && prep.fromWeek === -1 && prep.toWeek === 0 && prep.next === 'rehab-1');
+{ const surg = new Date(2026, 11, 7).getTime(), pp = now => E.runProgress({ id: 'r', anchor: surg, startedAt: 0 }, prep, [], now);
+  t('29 Nov is inside prep', !pp(new Date(2026, 10, 29, 17).getTime()).early && !pp(new Date(2026, 10, 29, 17).getTime()).complete && pp(new Date(2026, 10, 29, 17).getTime()).daysSince === -8);
+  t('prep completes on surgery day', pp(new Date(2026, 11, 7, 9).getTime()).complete);
+  t('more than 2 weeks out is early', pp(new Date(2026, 10, 20).getTime()).early); }
+t('prep rehearses the week-1 rehab exercises', ['breathing', 'chin_tuck', 'shoulder_blade_squeeze', 'table_slide'].every(id => prep.days[0].slots.some(s => s.exId === id)));
+t('prep has no stretching or band work', prep.days[0].slots.every(s => !/stretch|band|glide|opener/.test(s.exId)));
 t('rehab chains to the gym', rehab[0].next === 'rehab-2' && rehab[1].next === 'rehab-3' && rehab[2].next === 'pace-1');
 t('every rehab phase lists restrictions', rehab.every(p => p.restrictions && p.restrictions.length >= 2));
 t('phase 1: arm below shoulder height, cup-of-tea limit', /shoulder height/.test(rehab[0].restrictions.join()) && /cup of tea/.test(rehab[0].restrictions.join()));

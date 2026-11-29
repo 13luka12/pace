@@ -162,7 +162,7 @@
     const f = E.finished(state.sessions);
     const run = activeRun(), prog = run && getProgram(run.programId);
     if (!run || !prog) {
-      return '<section class="card hello"><h1>Hi 👋</h1><p class="lead">Choose where to start. If surgery is coming up or has just happened, start with <b>Rehab 1</b>.</p></section>' +
+      return '<section class="card hello"><h1>Hi 👋</h1><p class="lead">Choose where to start. Surgery coming up? Start with <b>Prep</b>. Just had it? Start with <b>Rehab 1</b>.</p></section>' +
         programList() + safetyCard(true);
     }
     const pr = progressOf(run, prog, now);
@@ -172,9 +172,9 @@
     else h += pr.complete ? 'Complete' : 'Week ' + pr.week + ' of ' + prog.weeks;
     h += '</b>' + (pr.deload ? '<span class="chip warn">Lighter week</span>' : '') + '</div><div class="bar1"><i style="width:' + Math.round(pr.pct * 100) + '%"></i></div></section>';
 
-    if (prog.calendar && sd && pr.daysSince >= 0) {
+    if (prog.calendar && sd) {
       const right = phaseForWeek(pr.weekSince);
-      if (pr.early && right && right.id !== prog.id) h += '<section class="card accent"><p class="lead">This phase starts at week ' + prog.fromWeek + '. You\'re in week ' + pr.weekSince + ', so <b>' + esc(right.name) + '</b> fits better right now.</p><button class="btn" data-act="start-run" data-id="' + right.id + '">Switch to ' + esc(right.name.split(':')[0]) + '</button></section>';
+      if (pr.early && right && right.id !== prog.id) h += '<section class="card accent"><p class="lead">This phase starts ' + (prog.fromWeek < 1 ? (-prog.fromWeek + 1) * 7 + ' days before surgery' : 'at week ' + prog.fromWeek) + ', so <b>' + esc(right.name) + '</b> fits better right now.</p><button class="btn" data-act="start-run" data-id="' + right.id + '">Switch to ' + esc(right.name.split(':')[0]) + '</button></section>';
     }
     if (pr.complete && prog.next && getProgram(prog.next)) {
       const nx = getProgram(prog.next);

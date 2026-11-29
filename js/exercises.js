@@ -467,6 +467,10 @@
     ['Lie on your back, knees bent, arms resting by your sides.', 'Keeping your lower back gently down, slowly lower one foot to tap the bed, then return.', 'Alternate sides. Count reps per side.'],
     ['A dead bug with the arms resting, so no shoulder load.'],
     ['Lower back arching.', 'Holding your breath.']);
+  r('bed_exit', 'Getting Out of Bed (practice)', ['core'], '',
+    ['Lie on your back, bend your knees, and roll onto your side as one piece.', 'Let your legs drop off the edge of the bed as you push up with your lower arm only lightly, using your legs as a counterweight.', 'Sit for a few breaths before standing.'],
+    ['Practise now so it is automatic after surgery, when pushing hard through the arms is off-limits.', 'Sitting for a moment before standing helps with POTS.'],
+    ['Sitting straight up using your stomach muscles and both arms.', 'Standing up quickly.'], 'Your physio may show you a slightly different technique. Use theirs.');
 
   // Upright exercises (relevant for orthostatic intolerance / POTS).
   ['back_squat', 'front_squat', 'pause_squat', 'goblet_squat', 'walking_lunge', 'reverse_lunge', 'step_up', 'bulgarian_split_squat', 'deadlift',
