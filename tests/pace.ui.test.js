@@ -1,139 +1,124 @@
 const { t, done } = require('./h');
 const { device, boot } = require('./dom');
+const DAY = 864e5;
+const iso = ms => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 (async () => {
   const dev = device();
   let A = await boot(dev);
+  const setDate = (api, ms) => { const el = api.$('#set-surgery'); el.value = iso(ms); el.dispatchEvent(new api.w.Event('change', { bubbles: true })); };
   t('boots clean', A.errors.length === 0, A.errors);
-  t('first run shows safety guidance', !!A.$('.safety') && /not medical advice/.test(A.text()));
-  t('two Pace programs offered', A.$$('[data-act="start-run"]').length === 2 && A.text().includes('Pace 1: Supported Strength') && A.text().includes('Pace 2: Building Upright'));
-  t('no Block II wording', !/Block II/.test(A.text()));
-  A.click(A.$$('[data-act="start-run"]')[0]); await A.settle();
-  t('Pace 1 started, 8 weeks', A.text().includes('Week 1 of 8') && A.$$('.segbar i').length === 8);
-  t('2 day chips', A.$$('[data-act="home-day"]').length === 2);
-  t('preview starts with recumbent bike', A.$('.preview li').textContent.includes('Recumbent Bike'));
+  t('three tabs only', A.$$('.nav-i').length === 3 && A.$$('.nav-i').map(b => b.textContent).join() === 'Today,Plan,More');
+  t('welcome + grouped plan', A.text().includes('Rehab at home') && A.text().includes('Gym (after rehab)') && A.$$('[data-act="open-program"]').length === 5);
+  t('safety guidance on first run', !!A.$('.safety'));
 
-  // check-in gate
+  // rehab 1 needs a surgery date
+  A.click('[data-act="open-program"][data-id="rehab-1"]');
+  t('rehab detail shows restrictions + date field', A.text().includes('cup of tea') && !!A.$('#set-surgery'));
+  A.click('[data-act="start-run"]'); await A.settle();
+  t('cannot start without surgery date', /surgery date/.test(A.toast()) && !A.state().runs.length);
+  setDate(A, Date.now() - 3 * DAY); await A.settle();
+  t('surgery date saved', A.state().settings.surgeryDate > 0);
+  A.click('[data-act="start-run"]'); await A.settle();
+  t('rehab 1 started', A.state().runs.length === 1 && A.state().runs[0].programId === 'rehab-1');
+  t('home: week 1 after surgery', A.text().includes('Week 1 after surgery'));
+  t('home: remember card', !!A.$('.remember') && A.text().includes('below shoulder height'));
+  t('home: today list, no stats', A.$$('.plainlist li').length === 9 && !A.$('.stats4') && !A.$('.insight') && !A.$('.hero-num'));
+
+  // simplified check-in
   A.click('[data-act="start-session"]'); await A.settle();
-  t('check-in sheet before workout', !!A.$('.sheet') && A.text().includes('How are you today?') && !A.state().active);
-  t('no "after last session" question on first session', !A.text().includes('After your last session'));
-  t('defaults to full', A.$('.cirec').classList.contains('full'));
-  A.click('[data-act="ci"][data-k="energy"][data-v="4"]'); A.click('[data-act="ci"][data-k="pain"][data-v="3"]'); A.click('[data-act="ci"][data-k="dizzy"][data-v="none"]');
-  t('selections highlighted', A.$('[data-act="ci"][data-k="pain"][data-v="3"]').classList.contains('on'));
-  A.click('[data-act="ci"][data-k="pain"][data-v="7"]');
-  t('pain 7 recommends lighter', A.$('.cirec').classList.contains('lighter') && /pain 7\/10/.test(A.$('.cirec').textContent));
-  A.click('[data-act="ci"][data-k="pain"][data-v="9"]');
-  t('pain 9 recommends gentle', A.$('.cirec').classList.contains('gentle'));
-  A.click('[data-act="ci"][data-k="pain"][data-v="3"]');
-  t('back to full', A.$('.cirec').classList.contains('full'));
-  A.click('[data-act="ci-rest"]'); await A.settle();
-  t('rest today closes without a session', !A.$('.sheet') && !A.state().active && /Rest days/.test(A.toast()));
-
-  // full session
-  A.click('[data-act="start-session"]');
-  A.click('[data-act="ci"][data-k="energy"][data-v="4"]'); A.click('[data-act="ci"][data-k="pain"][data-v="3"]'); A.click('[data-act="ci"][data-k="dizzy"][data-v="none"]');
+  t('check-in: 5 short questions (no "after last" first time)', A.$$('.ciq').length === 5 && !A.text().includes('After last session'));
+  t('check-in asks about arm symptoms', A.text().includes('Arm tingling'));
+  A.click('[data-act="ci"][data-k="arm"][data-v="yes"]');
+  t('arm symptoms -> lighter', A.$('.cirec').classList.contains('lighter'));
   A.click('[data-act="ci-start"]'); await A.settle();
   let a = A.state().active;
-  t('workout started, full mode', a && a.mode === 'full' && a.exercises.length === 7);
-  t('check-in stored', a.checkin.energy === 4 && a.checkin.pain === 3 && a.checkin.dizzy === 'none' && a.checkin.recommended === 'full');
-  t('cardio labels: Level / Minutes', A.$('label[for="in-w"]').textContent === 'Level' && A.$('label[for="in-r"]').textContent === 'Minutes');
-  t('cardio coach asks for a level', A.$('.coach-t').textContent.includes('Pick a level') && /talking/.test(A.$('.coach-why').textContent));
-  t('no RIR row for cardio', !A.$('.rir'));
-  A.type('#in-w', '3'); A.type('#in-r', '12'); A.click('[data-act="log"]'); await A.settle();
-  t('cardio logged as level × minutes', a.exercises[0].sets[0].w === 3 && a.exercises[0].sets[0].r === 12 && !a.exercises[0].sets[0].pr);
-  t('moved to leg press with joint-care note', A.$('.exname').textContent === 'Leg Press' && /locking your knees/.test(A.text()));
-  async function completeAll(api, w, r, rir) {
-    for (let g = 0; g < 60; g++) {
+  t('lighter: walk swapped to seated marching', a.exercises.some(e => e.exId === 'seated_march') && !a.exercises.some(e => e.exId === 'walk'));
+  t('arm answer stored', a.checkin.arm === 'yes' && a.mode === 'lighter');
+  A.confirm('[data-act="discard"]'); await A.settle();
+
+  A.click('[data-act="start-session"]');
+  ['energy|4', 'pain|3', 'dizzy|none', 'arm|no'].forEach(x => { const [k, v] = x.split('|'); A.click('[data-act="ci"][data-k="' + k + '"][data-v="' + v + '"]'); });
+  t('all fine -> full', A.$('.cirec').classList.contains('full'));
+  A.click('[data-act="ci-start"]'); await A.settle();
+  a = A.state().active;
+  t('full session: 9 exercises', a.mode === 'full' && a.exercises.length === 9);
+  t('no-load exercise: reps only, no weight field', !A.$('#in-w') && !!A.$('#in-r'));
+  t('target shown simply', A.$('.target').textContent === '2 × 8');
+  t('no coach essay or RIR', !A.$('.coach') && !A.$('.rir'));
+  t('done button', A.$('[data-act="log"]').textContent.includes('Done'));
+  A.click('[data-act="log"]'); await A.settle();
+  t('logged as 0 kg × 8, no PR', a.exercises[0].sets[0].w === 0 && a.exercises[0].sets[0].r === 8 && !a.exercises[0].sets[0].pr);
+  A.click('[data-act="skip-ex"]');
+  t('skip exercise', a.exercises[0].planned === 1 && a.cursor === 1);
+  A.click('#toast [data-toast="undo"]'); a = A.state().active;
+  t('undo skip', a.exercises[0].planned === 2 && a.cursor === 0);
+  async function completeAll(api) {
+    for (let g = 0; g < 80; g++) {
       const s = api.state().active; if (!s) return;
       const i = s.exercises.findIndex(e => e.sets.length < e.planned); if (i < 0) return;
       if (s.cursor !== i) api.click('[data-act="goto"][data-i="' + i + '"]');
-      api.type('#in-w', String(s.exercises[i].cardio ? 3 : w)); api.type('#in-r', String(s.exercises[i].cardio ? 15 : r));
-      { const rb = api.$('[data-act="rir"][data-v="' + rir + '"]'); if (rb) api.click(rb); } api.click('[data-act="log"]');
+      if (api.$('#in-w') && api.$('#in-w').value === '') api.type('#in-w', '20');
+      api.click('[data-act="log"]');
     }
   }
-  await completeAll(A, 40, 15, 3);
+  await completeAll(A);
+  const walk = A.state().active.exercises.find(e => e.exId === 'walk');
+  t('walk logged in minutes', walk.sets[0].r === 10);
   A.click('[data-act="finish"]'); await A.settle(80);
-  t('summary asks how you feel now', A.text().includes('How do you feel right now?'));
-  A.click('[data-act="feel"][data-v="same"]');
-  let s1 = A.state().sessions[0];
-  t('session saved with mode, check-in, feel', s1.mode === 'full' && s1.checkin.pain === 3 && s1.feel === 'same');
-  t('cardio flagged on stored exercise', s1.exercises[0].cardio === true && !s1.exercises[1].cardio);
-  t('pace badge on summary', A.text().includes('First Step'));
+  t('simple summary', A.text().includes('Session done') && !/XP|Level|PR/.test(A.text()));
+  A.click('[data-act="feel"][data-v="better"]');
+  const s1 = A.state().sessions[0];
+  t('session stored with check-in & feel', s1.checkin.arm === 'no' && s1.feel === 'better' && s1.exercises.length === 9);
   A.click('[data-act="nav"][data-v="home"]');
+  t('home shows last session line', A.text().includes('Last session'));
 
-  // second session A (same day for test): load-up expected on leg press; lighter mode must hold it
-  A.click(A.$$('[data-act="home-day"]')[0]); A.click('[data-act="start-session"]');
-  t('"after last session" asked now', A.text().includes('After your last session'));
-  A.click('[data-act="ci"][data-k="pain"][data-v="6"]'); A.click('[data-act="ci"][data-k="flare"]');
-  t('pain + flare -> lighter with reasons', A.$('.cirec').classList.contains('lighter') && /flare/.test(A.$('.cirec').textContent));
-  A.click('[data-act="ci-start"]'); await A.settle();
-  a = A.state().active;
-  const lp = a.exercises.find(e => e.exId === 'leg_press');
-  t('lighter: one set fewer', lp.planned === 1 && a.exercises[0].planned === 1);
-  t('lighter: +30 s rest', lp.rest === 150);
-  t('lighter: no increase (held at last weight)', lp.target.weight === 40 && /no increases/.test(lp.target.reason), lp.target);
-  t('lighter: cardio holds minutes too', a.exercises[0].target.reps === 12 && /same level and time/.test(a.exercises[0].target.reason), a.exercises[0].target);
-  t('lighter chip in header', A.$('.wk-title').textContent.includes('Lighter'));
-  await completeAll(A, 30, 12, 2);
-  A.click('[data-act="finish"]'); await A.settle(80); A.click('[data-act="nav"][data-v="home"]');
-  t('lighter session excluded from progression', A.state().sessions[1].deload === true && A.state().sessions[1].mode === 'lighter');
-
-  // third session: full again -> progression from the last FULL session (40×15 -> load up)
-  A.click(A.$$('[data-act="home-day"]')[0]); A.click('[data-act="start-session"]'); A.click('[data-act="ci-start"]'); await A.settle();
-  const lp3 = A.state().active.exercises.find(e => e.exId === 'leg_press');
-  t('full session progresses from last full session', lp3.target.action === 'load-up' && lp3.target.weight === 45, lp3.target);
-  A.confirm('[data-act="discard"]'); await A.settle();
-
-  // gentle
-  A.click(A.$$('[data-act="home-day"]')[1]); A.click('[data-act="start-session"]');
-  A.click('[data-act="ci"][data-k="energy"][data-v="1"]');
-  t('energy very low -> gentle', A.$('.cirec').classList.contains('gentle'));
-  A.click('[data-act="ci-start"]'); await A.settle();
-  a = A.state().active;
-  t('gentle: cardio + 2 exercises, 1 set each', a.mode === 'gentle' && a.exercises.length === 3 && a.exercises.every(e => e.planned === 1) && a.exercises[0].cardio, a.exercises.map(e => e.exId + ':' + e.planned));
-  A.confirm('[data-act="discard"]'); await A.settle();
-
-  // Pace 2 + dizziness -> standing exercises swapped
-  A.click('[data-act="nav"][data-v="programs"]'); A.click('[data-act="open-program"][data-id="pace-2"]'); A.confirm('[data-act="start-run"]'); await A.settle();
-  t('Pace 2 active', A.text().includes('Pace 2: Building Upright'));
-  A.click('[data-act="start-session"]'); A.click('[data-act="ci"][data-k="dizzy"][data-v="mild"]');
-  t('mild dizziness alone keeps full', A.$('.cirec').classList.contains('full'));
-  A.click('[data-act="ci-start"]'); await A.settle();
-  a = A.state().active;
-  const ids = a.exercises.map(e => e.exId);
-  t('standing exercises swapped for seated', ids.indexOf('box_squat') < 0 && ids.indexOf('standing_calf_raise') < 0 && ids.indexOf('seated_calf_raise') > -1, ids);
-  t('swap explained', a.exercises.some(e => /Swapped from Box Squat/.test(e.target.reason)));
-  A.confirm('[data-act="discard"]'); await A.settle();
-  A.click('[data-act="start-session"]'); A.click('[data-act="ci"][data-k="dizzy"][data-v="none"]'); A.click('[data-act="ci-start"]'); await A.settle();
-  t('no dizziness: standing exercise kept with standing tip', A.state().active.exercises[1].exId === 'box_squat' && (A.click('[data-act="goto"][data-i="1"]'), /Standing: rise slowly/.test(A.text())));
-  A.confirm('[data-act="discard"]'); await A.settle();
-
-  // progress
-  A.click('[data-act="nav"][data-v="progress"]'); await A.settle();
-  t('symptom chart', !!A.$('.chart .lp') && !!A.$('.chart .le'));
-  t('mode counts', A.text().includes('Lighter') && A.$$('.stats3 .stat').length >= 3);
-  t('cardio card', A.text().includes('Cardio · first → latest') && A.text().includes('Lvl 3'));
-  t('lift chart excludes cardio', !Array.from(A.$('select[data-act-change="chart-ex"]').options).some(o => /Bike|Rowing/.test(o.textContent)));
-  t('14 pace badges', A.$$('.badge').length === 14 && A.$$('.badge.on').some(b => /Listened/.test(b.textContent)));
-  t('no growth-target band', !A.$('.vol-band'));
-
-  // storage separation
-  t('uses its own storage key', dev.ls.getItem('pace:state') && dev.ls.getItem('b2:state') === null);
-  const dbs = await dev.idb.databases();
-  t('uses its own database', dbs.some(d => d.name === 'pace') && !dbs.some(d => d.name === 'block-ii'), dbs);
-
-  // reject Block II backup
+  // phase change after time passes
   A.click('[data-act="nav"][data-v="more"]');
-  t('safety section in More', !!A.$('.safety'));
-  A.w.FileReader = function () { this.readAsText = () => { this.result = JSON.stringify({ app: 'Block II Trainer', format: 3, state: { schema: 3, sessions: [], runs: [] } }); this.onload(); }; };
-  const inp = A.$('input[data-act-change="import"]'); Object.defineProperty(inp, 'files', { value: [{}] }); inp.dispatchEvent(new A.w.Event('change', { bubbles: true }));
-  await A.settle(60);
-  t('Block II backup rejected', /from Block II Trainer/.test(A.toast()));
-  t('no errors', A.errors.length === 0, A.errors);
+  t('More: surgery date prefilled', A.$('#set-surgery').value === iso(Date.now() - 3 * DAY));
+  t('More: no stats/badges/health tables', !A.$('.badge') && !A.$('.lvl-badge') && !A.text().includes('IndexedDB'));
+  setDate(A, Date.now() - 16 * DAY); await A.settle();
+  A.click('[data-act="nav"][data-v="home"]');
+  t('week 3 after surgery', A.text().includes('Week 3 after surgery'));
+  t('offers next phase', A.text().includes('Move on to Rehab 2'));
+  A.click('.card.accent [data-act="start-run"]'); await A.settle();
+  t('rehab 2 active', A.state().runs.find(r => !r.endedAt).programId === 'rehab-2' && A.text().includes('No pushing up through your arms'));
 
-  // relaunch persistence
+  // starting a phase too early
+  A.click('[data-act="nav"][data-v="programs"]'); A.click('[data-act="open-program"][data-id="rehab-3"]'); A.click('[data-act="start-run"]'); await A.settle();
+  t('too-early phase suggests the right one', A.text().includes('This phase starts at week 6') && A.text().includes('Switch to Rehab 2'));
+  A.click('.card.accent [data-act="start-run"]'); await A.settle();
+  t('switched back', A.state().runs.find(r => !r.endedAt).programId === 'rehab-2');
+
+  // rehab 3 on a sore day: band work dropped
+  A.click('[data-act="nav"][data-v="more"]'); setDate(A, Date.now() - 40 * DAY); await A.settle();
+  A.click('[data-act="nav"][data-v="programs"]'); A.click('[data-act="open-program"][data-id="rehab-3"]'); A.click('[data-act="start-run"]'); await A.settle();
+  A.click('[data-act="start-session"]'); A.click('[data-act="ci"][data-k="arm"][data-v="yes"]'); A.click('[data-act="ci-start"]'); await A.settle();
+  let ids = A.state().active.exercises.map(e => e.exId);
+  t('sore day drops band work', ids.indexOf('band_row') < 0 && ids.indexOf('band_er') < 0 && ids.indexOf('stick_flexion') > -1, ids);
+  A.confirm('[data-act="discard"]'); await A.settle();
+  A.click('[data-act="start-session"]'); A.click('[data-act="ci-start"]'); await A.settle();
+  ids = A.state().active.exercises.map(e => e.exId);
+  t('normal day keeps band work', ids.indexOf('band_row') > -1 && ids.indexOf('band_er') > -1);
+  A.confirm('[data-act="discard"]'); await A.settle();
+
+  // gym program after rehab
+  A.click('[data-act="nav"][data-v="programs"]'); A.click('[data-act="open-program"][data-id="pace-1"]');
+  t('gym notes mention clearance & TOS', A.text().includes('clears you') && A.text().includes('no overhead lifting'));
+  A.click('[data-act="start-run"]'); await A.settle();
+  A.click('[data-act="start-session"]'); A.click('[data-act="ci-start"]'); await A.settle();
+  t('gym cardio first, level field shown', A.state().active.exercises[0].exId === 'recumbent_bike' && !!A.$('#in-w'));
+  A.click('[data-act="next"]');
+  t('leg press has weight + reps', !!A.$('#in-w') && A.$('.exname').textContent === 'Leg Press');
+  A.click('[data-act="info"]');
+  t('how-to sheet: steps/tips/avoid, no muscle map', A.$$('.steps li').length === 3 && !A.$('.bodymap') && A.text().includes('Avoid'));
+  A.click('.sheet-bg'); A.confirm('[data-act="discard"]'); await A.settle();
+
+  // storage separation & persistence
+  t('own storage key', dev.ls.getItem('pace:state') && dev.ls.getItem('b2:state') === null);
+  t('no errors', A.errors.length === 0, A.errors);
   A.kill(); await A.settle(60);
   const B = await boot(dev);
-  t('relaunch keeps sessions & check-ins', B.state().sessions.length === 2 && B.state().sessions[0].checkin.pain === 3);
+  t('relaunch keeps everything', B.state().sessions.length === 1 && B.state().settings.surgeryDate > 0 && B.state().runs.length >= 4);
   t('relaunch no errors', B.errors.length === 0, B.errors);
   done('pace ui');
-})().catch(e => { console.error('CRASH', e); process.exit(1); });
+})().catch(e => { console.error('CRASH', e.stack.split('\n').slice(0,4).join(' | ')); process.exit(1); });

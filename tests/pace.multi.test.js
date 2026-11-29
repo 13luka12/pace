@@ -3,7 +3,7 @@ const { device, boot } = require('./dom');
 (async () => {
   const dev = device();
   const A = await boot(dev);
-  A.click(A.$$('[data-act="start-run"]')[0]); await A.settle();
+  A.click('[data-act="open-program"][data-id="pace-1"]'); A.click('[data-act="start-run"]'); await A.settle();
   const B = await boot(dev);
   async function session(api) {
     api.click('[data-act="nav"][data-v="home"]'); api.click('[data-act="start-session"]'); api.click('[data-act="ci-start"]'); await api.settle(20);

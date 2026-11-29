@@ -31,7 +31,8 @@
   // How a set reads for each kind of exercise: 40 kg × 12, BW × 10, Lvl 5 · 15 min, 30 s.
   function fmtSet(d, w, r) {
     d = d || {};
-    if (d.cardio) return 'Lvl ' + num(w) + ' · ' + r + ' min';
+    if (d.cardio) return d.noLoad ? r + ' min' : 'Lvl ' + num(w) + ' · ' + r + ' min';
+    if (d.noLoad) return r + (d.timed ? ' s' : ' reps');
     const load = d.added && !(w > 0) ? 'BW' : d.added ? '+' + num(w) + ' kg' : kg(w);
     return load + ' × ' + r + (d.timed ? ' s' : '');
   }
@@ -114,7 +115,7 @@
     else if (ui.view === 'summary' && ui.summary) h = viewSummary();
     else {
       if (ui.view === 'workout' || ui.view === 'summary') ui.view = 'home';
-      const views = { home: viewHome, progress: viewProgress, programs: viewPrograms, program: viewProgram, builder: viewBuilder, more: viewMore };
+      const views = { home: viewHome, programs: viewPrograms, program: viewProgram, more: viewMore };
       h = (state.active ? resumeBanner() : '') + '<main class="page">' + (views[ui.view] || viewHome)() + '</main>' + navBar();
     }
     app.innerHTML = h + sheetHtml();
@@ -128,10 +129,9 @@
   }
 
   function navBar() {
-    const item = (v, icon, label) => '<button class="nav-i ' + (ui.view === v || (v === 'programs' && (ui.view === 'program' || ui.view === 'builder')) ? 'on' : '') +
+    const item = (v, icon, label) => '<button class="nav-i ' + (ui.view === v || (v === 'programs' && ui.view === 'program') ? 'on' : '') +
       '" data-act="nav" data-v="' + v + '">' + icon + '<span>' + label + '</span></button>';
-    return '<nav class="nav">' + item('home', ICON.home, 'Home') + item('progress', ICON.chart, 'Progress') +
-      item('programs', ICON.list, 'Programs') + item('more', ICON.more, 'More') + '</nav>';
+    return '<nav class="nav">' + item('home', ICON.home, 'Today') + item('programs', ICON.list, 'Plan') + item('more', ICON.more, 'More') + '</nav>';
   }
   function resumeBanner() {
     const a = state.active;
@@ -141,82 +141,73 @@
   }
 
   // ------------------------------------------------------------ HOME
+  function progressOf(run, prog, now) {
+    const r = prog.calendar ? Object.assign({}, run, { anchor: state.settings.surgeryDate || run.startedAt }) : run;
+    return E.runProgress(r, prog, state.sessions, now || Date.now());
+  }
+  function phaseForWeek(wk) { return BUILTIN.find(p => p.calendar && wk >= p.fromWeek && wk <= p.toWeek) || null; }
+  function estMins(day) {
+    const sec = day.slots.reduce((t, s) => { const d = EX[s.exId] || {}; return t + (d.cardio ? s.high * 60 : s.sets * ((d.timed ? s.high : 35) + s.rest)); }, 0);
+    return Math.max(5, Math.round(sec / 300) * 5);
+  }
+  function fmtTarget(slotOrEx, reps) {
+    const d = EX[slotOrEx.exId] || {};
+    const r = reps != null ? reps : (slotOrEx.low === slotOrEx.high ? slotOrEx.low : slotOrEx.low + '–' + slotOrEx.high);
+    const n = slotOrEx.planned != null ? slotOrEx.planned : slotOrEx.sets;
+    if (d.cardio) return r + ' min';
+    return n + ' × ' + r + (d.timed ? ' s' : '') + (d.side ? ' each side' : '');
+  }
   function viewHome() {
     const now = Date.now();
     const f = E.finished(state.sessions);
-    const run = activeRun();
-    const prog = run ? getProgram(run.programId) : null;
-    const ds = E.daysSince(f, now);
-    let h = '';
-
-    h += '<section class="hero card">' +
-      '<div class="hero-num num ' + (ds >= 4 ? 'warn' : ds === 0 ? 'go' : '') + '">' + (ds === null ? '—' : ds === 0 ? '0' : ds) + '</div>' +
-      '<div class="hero-txt"><div class="eyebrow">' + (ds === 0 ? 'Days since last workout' : 'Days since last workout') + '</div>' +
-      '<div class="hero-sub">' + (ds === null ? 'No sessions logged yet.' : ds === 0 ? 'You trained today. Nice.' :
-        'Last: ' + esc(f[f.length - 1].dayName) + ', ' + fmtDate(f[f.length - 1].finishedAt)) + '</div></div></section>';
-
-    if (!run || !prog) return h + chooseProgram();
-
-    const pr = E.runProgress(run, prog, f, now);
-    const cons = E.consistency(f, prog.days.length, now, run.startedAt);
-    const streak = E.weekStreak(f, prog.days.length, now);
-    const segs = [];
-    for (let w = 1; w <= prog.weeks; w++) {
-      const lo = (w - 1) * prog.days.length, fill = Math.max(0, Math.min(1, (pr.done - lo) / prog.days.length));
-      segs.push('<i class="' + (w === prog.weeks && prog.deloadFinal ? 'dl' : '') + '"><b style="width:' + Math.round(fill * 100) + '%"></b></i>');
+    const run = activeRun(), prog = run && getProgram(run.programId);
+    if (!run || !prog) {
+      return '<section class="card hello"><h1>Hi 👋</h1><p class="lead">Choose where to start. If surgery is coming up or has just happened, start with <b>Rehab 1</b>.</p></section>' +
+        programList() + safetyCard(true);
     }
-    h += '<section class="card">' +
-      '<div class="row-between"><div><div class="eyebrow">Current program</div><h2>' + esc(prog.name) + '</h2></div>' +
-      '<button class="btn-sm ghost" data-act="open-program" data-id="' + prog.id + '">View</button></div>' +
-      '<div class="weekline"><b>' + (pr.complete ? 'Complete' : 'Week ' + pr.week + ' of ' + prog.weeks) + '</b>' +
-      (pr.deload ? '<span class="chip warn">Deload week</span>' : '') + '<span class="muted num">' + pr.done + '/' + pr.total + ' sessions</span></div>' +
-      '<div class="segbar" aria-label="Program progress">' + segs.join('') + '</div>' +
-      '<div class="stats4">' +
-      stat(cons == null ? '—' : Math.round(cons * 100) + '%', 'On plan', cons != null && cons < 0.67 ? 'warn' : '') +
-      stat(pr.thisWeek + '/' + prog.days.length, 'This week') +
-      stat(streak + (streak === 1 ? ' wk' : ' wks'), 'Streak', streak >= 2 ? 'go' : '') +
-      stat(E.stats(state, allPrograms(), now).lvl.level, 'Level') + '</div></section>';
+    const pr = progressOf(run, prog, now);
+    const sd = state.settings.surgeryDate;
+    let h = '<section class="card"><div class="eyebrow">' + esc(prog.group || 'Program') + '</div><h2>' + esc(prog.name) + '</h2><div class="weekline"><b>';
+    if (prog.calendar) h += !sd ? 'Add the surgery date in More' : pr.daysSince < 0 ? 'Surgery in ' + (-pr.daysSince) + ' day' + (pr.daysSince === -1 ? '' : 's') : 'Week ' + pr.weekSince + ' after surgery';
+    else h += pr.complete ? 'Complete' : 'Week ' + pr.week + ' of ' + prog.weeks;
+    h += '</b>' + (pr.deload ? '<span class="chip warn">Lighter week</span>' : '') + '</div><div class="bar1"><i style="width:' + Math.round(pr.pct * 100) + '%"></i></div></section>';
 
-    if (pr.complete) {
-      h += '<section class="card accent"><div class="eyebrow">Program complete 🎓</div>' +
-        '<p class="lead">You finished ' + esc(prog.name) + '. Move on to the next program when most check-ins have been green, or repeat this one if flares were frequent. Your progress on each exercise carries over.</p>' +
-        '<div class="btn-row"><button class="btn" data-act="nav" data-v="programs">Choose next program</button>' +
-        '<button class="btn ghost" data-act="start-run" data-id="' + prog.id + '">Repeat it</button></div></section>';
+    if (prog.calendar && sd && pr.daysSince >= 0) {
+      const right = phaseForWeek(pr.weekSince);
+      if (pr.early && right && right.id !== prog.id) h += '<section class="card accent"><p class="lead">This phase starts at week ' + prog.fromWeek + '. You\'re in week ' + pr.weekSince + ', so <b>' + esc(right.name) + '</b> fits better right now.</p><button class="btn" data-act="start-run" data-id="' + right.id + '">Switch to ' + esc(right.name.split(':')[0]) + '</button></section>';
     }
+    if (pr.complete && prog.next && getProgram(prog.next)) {
+      const nx = getProgram(prog.next);
+      h += '<section class="card accent"><div class="eyebrow">Next step</div><p class="lead">' + (prog.calendar ? 'You\'re past week ' + prog.toWeek + '. ' : '') +
+        'Ready for <b>' + esc(nx.name) + '</b>' + (nx.calendar ? '' : ' once your surgeon or physio clears you for the gym') + '.</p>' +
+        '<button class="btn" data-act="start-run" data-id="' + nx.id + '">Move on to ' + esc(nx.name.split(':')[0]) + '</button></section>';
+    } else if (pr.complete && !prog.calendar) {
+      h += '<section class="card accent"><div class="eyebrow">Block complete 🎉</div><p class="lead">Nice work. Choose what\'s next in Plan.</p><button class="btn" data-act="nav" data-v="programs">Open Plan</button></section>';
+    }
+    if (prog.restrictions) h += '<section class="card remember"><div class="eyebrow">Remember</div><ul class="plain">' + prog.restrictions.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></section>';
 
-    // next session
     const di = ui.homeDay != null && ui.homeDay < prog.days.length ? ui.homeDay : pr.nextDayIdx;
     const day = prog.days[di];
-    h += '<section class="card"><div class="row-between"><div class="eyebrow">' + (di === pr.nextDayIdx ? 'Up next' : 'Selected') + '</div>' +
-      '<div class="daychips">' + prog.days.map((d, i) => '<button class="daychip ' + (i === di ? 'on' : '') + '" data-act="home-day" data-i="' + i + '">' + esc(d.id) + '</button>').join('') + '</div></div>' +
-      '<h2>' + esc(day.name) + '</h2><div class="muted">' + esc(day.focus || '') + (pr.deload ? ' · consolidation week: fewer sets' : '') + '</div>' +
-      '<ul class="preview">' + day.slots.map(s => {
-        const t = E.targetFor(state.sessions, s.exId, { low: s.low, high: s.high, inc: s.inc || (EX[s.exId] || {}).inc });
-        const sets = pr.deload ? deloadSets(s.sets) : s.sets;
-        return '<li><span>' + esc(exName(s.exId)) + '</span><span class="num muted">' + sets + '×' + s.low + '–' + s.high +
-          (t.weight != null ? ' · <b class="' + (t.action === 'load-up' ? 'up' : t.action === 'deload' ? 'dn' : '') + '">' + fmtLoad(EX[s.exId], t.weight) + '</b>' : '') + '</span></li>';
-      }).join('') + '</ul>' +
-      (state.active ? '<button class="btn big" data-act="resume">Resume workout</button>'
-        : '<button class="btn big" data-act="start-session" data-i="' + di + '">Start ' + esc(day.id) + ' · ' + esc(day.name) + '</button>') + '</section>';
-
-    const ins = E.insights({ sessions: f, EX, now, progress: pr, run, consistency: cons });
-    if (ins.length) {
-      h += '<section class="card"><div class="row-between"><div class="eyebrow">Coach</div><button class="link" data-act="nav" data-v="progress">All insights</button></div>' +
-        ins.slice(0, 2).map(insightHtml).join('') + '</section>';
-    }
-    h += backupNudge();
-    return h;
+    h += '<section class="card"><div class="row-between"><div class="eyebrow">Today</div>' +
+      (prog.days.length > 1 ? '<div class="daychips">' + prog.days.map((d, i) => '<button class="daychip ' + (i === di ? 'on' : '') + '" data-act="home-day" data-i="' + i + '">' + esc(d.id) + '</button>').join('') + '</div>' : '') + '</div>' +
+      '<h2>' + esc(day.name) + '</h2><div class="muted">' + day.slots.length + ' exercises · about ' + estMins(day) + ' min</div>' +
+      '<ul class="plainlist">' + day.slots.map(s => '<li>' + esc(exName(s.exId)) + '</li>').join('') + '</ul>' +
+      (state.active ? '<button class="btn big" data-act="resume">Resume</button>' : '<button class="btn big" data-act="start-session" data-i="' + di + '">Start</button>') + '</section>';
+    if (f.length) h += '<p class="muted small center">Last session: ' + fmtDate(f[f.length - 1].finishedAt) + '</p>';
+    return h + backupNudge();
   }
   const stat = (v, l, cls) => '<div class="stat ' + (cls || '') + '"><b class="num">' + v + '</b><small>' + l + '</small></div>';
   const deloadSets = n => Math.max(1, Math.round(n * 0.6));
 
-  function chooseProgram() {
-    let h = '<section class="card"><div class="eyebrow">Get started</div><h2>Choose a program</h2>' +
-      '<p class="muted">Each program runs for 8 weeks (two sessions a week), with a lighter final week. Start with Pace 1. Before every session a short check-in adjusts the workout to how you feel that day.</p></section>';
-    allPrograms().forEach(p => { h += programCard(p); });
-    h += safetyCard(true);
-    return h;
+  function programList() {
+    const run = activeRun();
+    const groups = {};
+    allPrograms().forEach(p => { const g = p.group || 'Other'; (groups[g] = groups[g] || []).push(p); });
+    return Object.keys(groups).map(g => '<section class="card"><div class="eyebrow">' + esc(g) + '</div>' + groups[g].map(p =>
+      '<button class="li" data-act="open-program" data-id="' + p.id + '"><span><b>' + esc(p.name) + '</b><br><small class="muted">' + esc(p.short || '') + '</small></span>' +
+      (run && run.programId === p.id ? '<span class="chip go">Current</span>' : '<span class="muted">' + ICON.right + '</span>') + '</button>').join('') + '</section>').join('');
   }
+
   function programCard(p) {
     const run = activeRun();
     const active = run && run.programId === p.id;
@@ -234,9 +225,9 @@
     if (!f.length) return '';
     const since = state.lastBackupAt ? f.filter(s => s.finishedAt > state.lastBackupAt).length : f.length;
     const days = state.lastBackupAt ? (Date.now() - state.lastBackupAt) / E.DAY : 99;
-    if (since < 3 && days < 7) return '';
+    if (since < 8 && days < 14) return '';
     return '<section class="card nudge"><div><b>Back up your log</b><p class="muted">' + (state.lastBackupAt ? since + ' sessions since your last backup.' : 'No backup yet.') +
-      ' Saving a copy to Google Drive takes one tap.</p></div><button class="btn" data-act="share-backup">Back up now</button></section>';
+      ' One tap saves a copy to Google Drive.</p></div><button class="btn" data-act="share-backup">Back up</button></section>';
   }
 
   // ------------------------------------------------------------ WORKOUT
@@ -257,9 +248,9 @@
     return { uid: uid(), exId: slot.exId, low: slot.low, high: slot.high, rest: slot.rest || d.rest, inc, planned: sets, sets: [], target: t, ss: !!slot.ss };
   }
   const MODES = {
-    full: { label: 'Full', desc: 'The planned session.' },
-    lighter: { label: 'Lighter', desc: 'One set fewer per exercise, no weight increases, 30 s more rest, and standing exercises swapped for seated ones.' },
-    gentle: { label: 'Gentle', desc: 'Easy cardio plus two supported exercises for one set each. Showing up gently still counts.' }
+    full: { label: 'Full', desc: 'The planned session.', short: 'The planned session.' },
+    lighter: { label: 'Lighter', desc: 'One set fewer per exercise, no weight increases, 30 s more rest, and standing exercises swapped for seated ones.', short: 'Fewer sets, nothing harder than last time, and seated versions of standing exercises.' },
+    gentle: { label: 'Gentle', desc: 'Easy cardio plus two supported exercises for one set each. Showing up gently still counts.', short: 'Just a few easy exercises. Showing up gently still counts.' }
   };
   // Pacing rules for the check-in. Conservative on purpose: any single warning sign lightens the session.
   function recommendMode(ci) {
@@ -269,6 +260,7 @@
     if (ci.dizzy === 'strong') why.push('strong dizziness');
     if (ci.flare) why.push('a flare');
     if (ci.after === 'worse') why.push('feeling worse after last session');
+    if (ci.arm === 'yes') why.push('more arm symptoms');
     let mode = 'full';
     if (why.length) mode = 'lighter';
     if (why.length >= 3 || (ci.pain != null && ci.pain >= 8) || ci.energy === 1) mode = 'gentle';
@@ -289,7 +281,7 @@
     ci = ci || {};
     const rec = recommendMode(ci);
     const mode = ci.mode || rec.mode;
-    const pr = E.runProgress(run, prog, state.sessions, Date.now());
+    const pr = progressOf(run, prog);
     const day = prog.days[dayIdx];
     const swapStanding = mode !== 'full' || ci.dizzy === 'mild' || ci.dizzy === 'strong';
     let slots = day.slots.map(s => {
@@ -300,6 +292,7 @@
       }
       return s;
     });
+    if (mode !== 'full') slots = slots.filter(s => !s.skipWhenSore);
     if (mode === 'gentle') {
       const cardio = slots.filter(s => EX[s.exId].cardio).slice(0, 1);
       const easy = slots.filter(s => !EX[s.exId].cardio && !EX[s.exId].standing).slice(0, 2);
@@ -318,7 +311,7 @@
     });
     state.active = { id: uid(), programId: prog.id, runId: run.id, dayId: day.id, dayName: day.name, startedAt: Date.now(),
       deload: pr.deload || mode !== 'full', mode, week: pr.week, cursor: 0, draft: {}, rest: null, exercises,
-      checkin: { energy: ci.energy == null ? null : ci.energy, pain: ci.pain == null ? null : ci.pain, dizzy: ci.dizzy || null, after: ci.after || null,
+      checkin: { energy: ci.energy == null ? null : ci.energy, pain: ci.pain == null ? null : ci.pain, dizzy: ci.dizzy || null, arm: ci.arm || null, after: ci.after || null,
         flare: !!ci.flare, mode, recommended: rec.mode, at: Date.now() } };
     ui.homeDay = null;
     save(); setView('workout');
@@ -330,22 +323,20 @@
     const mode = ci.mode || rec.mode;
     const chip = (k, v, label) => '<button class="cib ' + ((k === 'flare' ? ci.flare : ci[k] === v) ? 'on' : '') + '" data-act="ci" data-k="' + k + '" data-v="' + v + '">' + label + '</button>';
     const hasPrev = E.finished(state.sessions).length > 0;
-    const run = activeRun(), prog = run && getProgram(run.programId), day = prog && prog.days[ui.sheet.dayIdx];
-    return '<div class="eyebrow">Check-in · ' + esc(day ? day.name : '') + '</div><h2>How are you today?</h2>' +
-      '<p class="muted small">Takes about 10 seconds. It adjusts today\'s session and tracks your symptoms over time.</p>' +
-      '<div class="ciq"><b>Energy</b><div class="cirow">' + [[1, 'Very low'], [2, 'Low'], [3, 'OK'], [4, 'Good'], [5, 'Great']].map(x => chip('energy', x[0], x[1])).join('') + '</div></div>' +
-      '<div class="ciq"><b>Pain right now (0–10)</b><div class="cirow pain">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(x => chip('pain', x, x)).join('') + '</div></div>' +
-      '<div class="ciq"><b>Dizziness or racing heart</b><div class="cirow">' + chip('dizzy', 'none', 'None') + chip('dizzy', 'mild', 'Mild') + chip('dizzy', 'strong', 'Strong') + '</div></div>' +
-      (hasPrev ? '<div class="ciq"><b>After your last session you felt…</b><div class="cirow">' + chip('after', 'better', 'Better') + chip('after', 'same', 'Same') + chip('after', 'worse', 'Worse') + '</div></div>' : '') +
-      '<div class="ciq"><div class="cirow">' + chip('flare', '1', '🔥 I\'m in a flare (endo/period pain or fibro flare)') + '</div></div>' +
-      '<div class="cirec ' + mode + '"><div class="eyebrow">Recommended: ' + MODES[rec.mode].label + ' session</div>' +
-      '<p>' + (rec.why.length ? 'Because of ' + esc(rec.why.join(', ')) + '. ' : '') + esc(MODES[rec.mode].desc) + '</p>' +
-      '<div class="cirow">' + ['full', 'lighter', 'gentle'].map(m => '<button class="cib ' + (mode === m ? 'on' : '') + '" data-act="ci" data-k="mode" data-v="' + m + '">' + MODES[m].label + '</button>').join('') + '</div></div>' +
-      '<button class="btn big" data-act="ci-start">Start ' + MODES[mode].label.toLowerCase() + ' session</button>' +
-      '<button class="btn ghost" data-act="ci-rest">Rest today instead</button>' +
-      '<p class="muted small" style="margin-top:10px">Stop and get medical help for chest pain, fainting, or a racing heart that doesn\'t settle when you lie down.</p>';
+    const q = (label, chips) => '<div class="ciq"><b>' + label + '</b><div class="cirow">' + chips + '</div></div>';
+    return '<h2>How are you today?</h2>' +
+      q('Energy', chip('energy', 2, 'Low') + chip('energy', 3, 'OK') + chip('energy', 4, 'Good')) +
+      q('Pain', chip('pain', 0, 'None') + chip('pain', 3, 'Mild') + chip('pain', 6, 'Moderate') + chip('pain', 8, 'Severe')) +
+      q('Dizzy or racing heart?', chip('dizzy', 'none', 'No') + chip('dizzy', 'mild', 'A little') + chip('dizzy', 'strong', 'A lot')) +
+      q('Arm tingling, numbness or heaviness worse than usual?', chip('arm', 'no', 'No') + chip('arm', 'yes', 'Yes')) +
+      (hasPrev ? q('After last session you felt…', chip('after', 'better', 'Better') + chip('after', 'same', 'Same') + chip('after', 'worse', 'Worse')) : '') +
+      '<div class="ciq"><div class="cirow">' + chip('flare', '1', '🔥 I\'m in a flare') + '</div></div>' +
+      '<div class="cirec ' + mode + '"><b>Today: ' + MODES[mode].label.toLowerCase() + ' session</b><p>' + esc(MODES[mode].short) + '</p>' +
+      '<div class="cirow small-chips">' + ['full', 'lighter', 'gentle'].map(m => '<button class="cib ' + (mode === m ? 'on' : '') + '" data-act="ci" data-k="mode" data-v="' + m + '">' + MODES[m].label + '</button>').join('') + '</div></div>' +
+      '<button class="btn big" data-act="ci-start">Start</button>' +
+      '<button class="btn ghost" data-act="ci-rest">Rest today</button>' +
+      '<p class="muted small" style="margin-top:10px">Chest pain, fainting, or a racing heart that won\'t settle lying down: stop and get medical help.</p>';
   }
-
   function symptomCard(f) {
     const ci = f.filter(s => s.checkin && typeof s.checkin.pain === 'number');
     if (ci.length < 2) return '<section class="card"><div class="eyebrow">Symptoms</div><p class="muted">Your pain and energy check-ins will chart here after a couple of sessions, giving you and your clinicians a clear record.</p></section>';
@@ -410,10 +401,7 @@
       '<header class="wk-top"><button class="icon-btn" data-act="minimise" aria-label="Minimise workout">' + ICON.down + '</button>' +
       '<div class="wk-title"><b>' + esc(a.dayName) + (a.mode && a.mode !== 'full' ? ' <span class="chip warn">' + MODES[a.mode].label + '</span>' : a.deload ? ' <span class="chip warn">Lighter week</span>' : '') + '</b><span class="num muted" id="elapsed">' + elapsed(a) + '</span></div>' +
       '<button class="btn-sm" data-act="finish"' + (done < total ? ' data-confirm="Finish early?"' : '') + '>Finish</button></header>' +
-      '<div class="wk-prog"><div class="bar"><i style="width:' + (total ? Math.round(done / total * 100) : 0) + '%"></i></div>' +
-      '<div class="dots">' + a.exercises.map((e, i) => '<button class="dot ' + (e.sets.length >= e.planned && e.planned > 0 ? 'done ' : '') + (i === a.cursor ? 'cur' : '') +
-        '" data-act="goto" data-i="' + i + '" aria-label="' + esc(exName(e.exId)) + '"></button>').join('') + '</div>' +
-      '<div class="muted small num">Exercise ' + (a.exercises.length ? a.cursor + 1 : 0) + ' of ' + a.exercises.length + ' · ' + done + '/' + total + ' sets</div></div>';
+      '<div class="wk-prog"><div class="bar"><i style="width:' + (total ? Math.round(done / total * 100) : 0) + '%"></i></div></div>';
 
     if (!cur) {
       h += '<section class="card center"><p class="muted">No exercises left in this workout.</p><button class="btn" data-act="pick" data-mode="add">Add an exercise</button></section>';
@@ -423,7 +411,7 @@
     h += '<footer class="wk-next"><button class="icon-btn" data-act="prev" aria-label="Previous exercise"' + (a.cursor <= 0 ? ' disabled' : '') + '>' + ICON.left + '</button>' +
       '<div class="wk-next-txt"><span class="eyebrow">Next</span><b>' + (next ? esc(exName(next.exId)) : cur ? 'Last exercise' : '—') + '</b></div>' +
       '<button class="icon-btn" data-act="next" aria-label="Next exercise"' + (!next ? ' disabled' : '') + '>' + ICON.right + '</button></footer>' +
-      '<div class="wk-foot"><button class="link danger" data-act="discard" data-confirm="Tap again to discard this workout">Discard workout</button></div>';
+      '<div class="wk-foot"><button class="link danger" data-act="discard" data-confirm="Tap again to discard this session">Discard session</button></div>';
     h += restHtml();
     return h + '</div>';
   }
@@ -441,7 +429,7 @@
     if (ui.editing != null && ui.editVals) return ui.editVals;
     if (!a.draft[cur.uid]) {
       const last = cur.sets[cur.sets.length - 1], t = cur.target || {};
-      a.draft[cur.uid] = last ? { w: num(last.w), r: String(last.r), rir: null } : { w: t.weight == null ? '' : num(t.weight), r: String(t.reps || cur.low), rir: null };
+      a.draft[cur.uid] = last ? { w: num(last.w), r: String(last.r), rir: null } : { w: EX[cur.exId].noLoad ? '0' : t.weight == null ? '' : num(t.weight), r: String(t.reps || cur.low), rir: null };
     }
     return a.draft[cur.uid];
   }
@@ -450,54 +438,30 @@
     const d = EX[cur.exId];
     const t = cur.target || {};
     const unit = unitOf(d);
-    const tag = d.cardio ? ['size', 'Cardio'] : d.standing ? ['heavy', 'Standing'] : d.kind === 'c' ? ['size', 'Compound'] : ['iso', 'Isolation'];
-    let h = '<section class="card excard">' +
-      '<div class="row-between"><div><span class="tag ' + tag[0] + '">' + tag[1] + '</span>' + (cur.ss ? '<span class="tag ss">Superset</span>' : '') + '</div>' +
-      '<button class="link" data-act="info" data-ex="' + cur.exId + '">' + ICON.info + ' Form tips</button></div>' +
-      '<h1 class="exname">' + esc(d.name) + '</h1>' +
-      '<div class="muted num">' + cur.planned + ' × ' + cur.low + '–' + cur.high + ' ' + unit + (d.side ? ' per side' : '') + ' · rest ' + fmtRest(cur.rest) + (d.added && !d.cardio ? ' · log added kg' : '') + '</div>' +
-      (d.standing ? '<div class="care">🧍 Standing: rise slowly, keep sets short, and sit or lie down between sets if you feel light-headed.</div>' : '') +
-      (d.care ? '<div class="care">🛟 ' + esc(d.care) + '</div>' : '');
-
-    h += '<div class="coach ' + (t.action || '') + '"><div class="coach-t"><b class="num">' + fmtLoad(d, t.weight) + '</b><span class="num">× ' + t.reps + ' ' + unit + '</span></div>' +
-      '<div class="coach-why">' + esc(t.reason || '') + '</div>' +
-      (t.last ? '<div class="coach-last num">Last ' + fmtShort(t.last.at) + ': ' + t.last.sets.map(s => fmtSet(d, s.w, s.r)).join(' · ') + '</div>' : '') + '</div>';
-
+    const target = d.noLoad ? fmtTarget(cur, t.reps) : fmtLoad(d, t.weight) + ' · ' + cur.planned + ' × ' + t.reps + (unit === 'reps' ? '' : ' ' + unit) + (d.side ? ' each side' : '');
+    let h = '<section class="card excard"><div class="row-between"><span class="muted small">' + (a.cursor + 1) + ' of ' + a.exercises.length + '</span>' +
+      '<button class="link" data-act="info" data-ex="' + cur.exId + '">' + ICON.info + ' How to</button></div>' +
+      '<h1 class="exname">' + esc(d.name) + '</h1><div class="target num">' + esc(target) + '</div>' +
+      (d.care ? '<div class="care">🛟 ' + esc(d.care) + '</div>' : d.standing ? '<div class="care">🧍 Rise slowly. Sit between sets if light-headed.</div>' : '');
     const allDone = cur.sets.length >= cur.planned;
     if (ui.editing != null || !allDone) {
       const v = editorVals(a, cur);
-      const label = ui.editing != null ? 'Edit set ' + (ui.editing + 1) : 'Set ' + (cur.sets.length + 1);
-      h += '<div class="editor"><div class="eyebrow">' + label + '</div><div class="steppers">' +
-        stepper('w', d.wLabel || (d.added ? 'Added kg' : 'Weight kg'), v.w, 'decimal') + stepper('r', d.rLabel || (unit === 'sec' ? 'Seconds' : 'Reps'), v.r, 'numeric') + '</div>' +
-        (d.cardio ? '' : '<div class="rir"><span>Reps left in tank</span>' + [0, 1, 2, 3].map(x => '<button class="rir-b ' + (v.rir === x ? 'on' : '') + '" data-act="rir" data-v="' + x + '">' + (x === 3 ? '3+' : x) + '</button>').join('') + '</div>') +
-        '<button class="btn big" data-act="log">' + (ui.editing != null ? 'Save set ' + (ui.editing + 1) : 'Log set ' + (cur.sets.length + 1)) + '</button>' +
-        (ui.editing != null ? '<button class="btn ghost" data-act="cancel-edit">Cancel edit</button>' : '') + '</div>';
+      const rLabel = d.rLabel || (unit === 'sec' ? 'Seconds' : unit === 'min' ? 'Minutes' : 'Reps') + (d.side ? ' (each side)' : '');
+      h += '<div class="editor"><div class="steppers">' + (d.noLoad ? '' : stepper('w', d.wLabel || (d.added ? 'Added kg' : 'Weight kg'), v.w, 'decimal')) +
+        stepper('r', rLabel, v.r, 'numeric') + '</div>' +
+        '<button class="btn big" data-act="log">' + (ui.editing != null ? 'Save' : d.noLoad ? (cur.planned > 1 ? 'Done: set ' + (cur.sets.length + 1) + ' of ' + cur.planned : 'Done') : 'Log set ' + (cur.sets.length + 1) + ' of ' + cur.planned) + '</button>' +
+        (ui.editing != null ? '<button class="btn ghost" data-act="cancel-edit">Cancel</button>' : '') + '</div>';
     } else {
       const ni = nextIncomplete(a, a.cursor);
-      h += '<div class="alldone"><b>All ' + cur.planned + ' sets done ✓</b>' +
-        (ni > -1 ? '<button class="btn big" data-act="goto" data-i="' + ni + '">Next: ' + esc(exName(a.exercises[ni].exId)) + '</button>' : '<button class="btn big" data-act="finish">Finish workout</button>') + '</div>';
+      h += '<div class="alldone"><b>Done ✓</b>' + (ni > -1 ? '<button class="btn big" data-act="goto" data-i="' + ni + '">Next: ' + esc(exName(a.exercises[ni].exId)) + '</button>' : '<button class="btn big" data-act="finish">Finish session</button>') + '</div>';
     }
-    h += '<div class="sets">';
-    for (let i = 0; i < cur.planned; i++) {
-      const s = cur.sets[i];
-      if (s) {
-        h += '<div class="set logged ' + (ui.editing === i ? 'editing' : '') + '"><button class="set-hit" data-act="edit-set" data-i="' + i + '">' +
-          '<span class="set-no">' + (i + 1) + '</span><span class="num set-val">' + fmtSet(d, s.w, s.r) + '</span>' +
-          (typeof s.rir === 'number' ? '<span class="rirtag">' + (s.rir >= 3 ? '3+' : s.rir) + ' RIR</span>' : '') +
-          (s.pr ? '<span class="prtag">PR</span>' : '') + '<span class="set-ok">✓</span></button>' +
-          '<button class="set-x" data-act="del-set" data-i="' + i + '" aria-label="Remove set ' + (i + 1) + '">' + ICON.x + '</button></div>';
-      } else {
-        const now = i === cur.sets.length && ui.editing == null;
-        h += '<div class="set ' + (now ? 'now' : 'todo') + '"><span class="set-no">' + (i + 1) + '</span><span class="set-val muted">' + (now ? 'Up now' : 'To do') + '</span>' +
-          '<button class="set-x" data-act="del-set" data-i="' + i + '" aria-label="Remove set ' + (i + 1) + '">' + ICON.x + '</button></div>';
-      }
+    if (cur.sets.length) {
+      h += '<div class="sets">' + cur.sets.map((s, i) => '<div class="set logged ' + (ui.editing === i ? 'editing' : '') + '"><button class="set-hit" data-act="edit-set" data-i="' + i + '">' +
+        '<span class="set-no">' + (i + 1) + '</span><span class="num set-val">' + fmtSet(d, s.w, s.r) + '</span><span class="set-ok">✓</span></button>' +
+        '<button class="set-x" data-act="del-set" data-i="' + i + '" aria-label="Remove set ' + (i + 1) + '">' + ICON.x + '</button></div>').join('') + '</div>';
     }
-    h += '</div>';
-
-    h += '<div class="exactions"><button class="btn-sm ghost" data-act="add-set">' + ICON.plus + ' Set</button>' +
-      '<button class="btn-sm ghost" data-act="pick" data-mode="swap">' + ICON.swap + ' Swap</button>' +
-      '<button class="btn-sm ghost" data-act="pick" data-mode="add">' + ICON.plus + ' Exercise</button>' +
-      '<button class="btn-sm ghost danger" data-act="del-ex" data-confirm="Remove?">' + ICON.x + ' Remove</button></div>';
+    h += '<div class="exactions two"><button class="btn-sm ghost" data-act="add-set">' + ICON.plus + ' Add a set</button>' +
+      (allDone ? '' : '<button class="btn-sm ghost" data-act="skip-ex">Skip this one</button>') + '</div>';
     return h + '</section>';
   }
   function stepper(f, label, val, mode) {
@@ -511,7 +475,7 @@
     const a = state.active, cur = a.exercises[a.cursor], d = EX[cur.exId];
     const v = editorVals(a, cur);
     const wRaw = String(v.w).trim().replace(',', '.');
-    let w = wRaw === '' ? (d.added ? 0 : NaN) : parseFloat(wRaw);
+    let w = d.noLoad ? 0 : wRaw === '' ? (d.added ? 0 : NaN) : parseFloat(wRaw);
     const r = parseInt(String(v.r).trim(), 10);
     if (!(r > 0) || r > 999) return toast('Enter your ' + unitOf(d));
     if (isNaN(w) || w < 0 || w > 1000) return toast(d.cardio ? 'Enter the level' : d.added ? 'Enter added weight (0 is fine)' : 'Enter the weight');
@@ -520,7 +484,7 @@
     // PR check against all history plus other sets this session
     let prior = E.bestScoreBefore(state.sessions, cur.exId);
     a.exercises.forEach(e => { if (e.exId === cur.exId) e.sets.forEach((s, i) => { if (!(e === cur && i === ui.editing)) prior = Math.max(prior, E.score(s.w, s.r)); }); });
-    if (!d.cardio && prior > 0 && E.score(w, r) > prior + 1e-9) set.pr = true;
+    if (!d.cardio && !d.noLoad && prior > 0 && E.score(w, r) > prior + 1e-9) set.pr = true;
 
     if (ui.editing != null) {
       cur.sets[ui.editing] = set; ui.editing = null; ui.editVals = null;
@@ -565,18 +529,10 @@
   }
 
   function viewSummary() {
-    const s = ui.summary, L = s.lvl;
-    const up = L.level > s.lvlBefore.level;
-    return '<main class="page summary"><section class="card center">' +
-      '<div class="eyebrow">Session complete</div><h1>' + esc(s.dayName) + '</h1>' +
-      '<div class="xp-pop num">+' + s.xp + ' XP</div>' +
-      (up ? '<div class="levelup">Level up! Level ' + L.level + ': ' + esc(L.title) + '</div>' : '') +
-      xpBar(L) + '</section>' +
-      '<section class="stats4 card">' + stat(s.sets, 'Sets') + stat((s.tonnage / 1000).toFixed(1) + 't', 'Volume') + stat(s.mins + 'm', 'Duration') + stat(s.prs.length, 'Bests', s.prs.length ? 'go' : '') + '</section>' +
-      (s.prs.length ? '<section class="card"><div class="eyebrow">Personal bests</div>' + s.prs.map(p => '<div class="li"><span>⭐ ' + esc(exName(p.exId)) + '</span><span class="num">' + fmtSet(EX[p.exId], p.w, p.r) + '</span></div>').join('') + '</section>' : '') +
-      (s.badges.length ? '<section class="card"><div class="eyebrow">Badges unlocked</div><div class="badges">' + s.badges.map(b => badgeHtml(b, true)).join('') + '</div></section>' : '') +
-      '<section class="card"><div class="eyebrow">How do you feel right now?</div><div class="cirow">' + ['better', 'same', 'worse'].map(v => '<button class="cib ' + (s.feel === v ? 'on' : '') + '" data-act="feel" data-v="' + v + '">' + v.charAt(0).toUpperCase() + v.slice(1) + '</button>').join('') + '</div>' +
-      '<p class="muted small">The next check-in also asks how you felt afterwards. Delayed flares matter most for pacing.</p></section>' +
+    const s = ui.summary;
+    return '<main class="page summary"><section class="card center"><div class="done-tick">✓</div><h1>Session done</h1>' +
+      '<p class="muted">' + s.sets + ' sets · ' + s.mins + ' min</p></section>' +
+      '<section class="card"><div class="eyebrow">How do you feel right now?</div><div class="cirow">' + ['better', 'same', 'worse'].map(v => '<button class="cib ' + (s.feel === v ? 'on' : '') + '" data-act="feel" data-v="' + v + '">' + v.charAt(0).toUpperCase() + v.slice(1) + '</button>').join('') + '</div></section>' +
       backupNudge() +
       '<button class="btn big" data-act="nav" data-v="home">Done</button></main>';
   }
@@ -696,32 +652,27 @@
 
   // ------------------------------------------------------------ PROGRAMS
   function viewPrograms() {
-    let h = '<section class="card"><div class="eyebrow">Programs</div><h2>Your training blocks</h2><p class="muted">Run a program for its full length, then rotate. Built-in programs are locked; duplicate one to make your own version.</p>' +
-      '<button class="btn" data-act="new-program">' + ICON.plus + ' Create custom program</button></section>';
-    allPrograms().forEach(p => { h += programCard(p); });
-    return h;
+    return '<section class="card"><h2>Plan</h2><p class="muted">The rehab phases follow the weeks after surgery. The gym programs come after, once you\'re cleared.</p></section>' + programList();
   }
+
   function viewProgram() {
     const p = getProgram(ui.programId);
     if (!p) { ui.view = 'programs'; return viewPrograms(); }
     const run = activeRun(), active = run && run.programId === p.id;
-    let h = '<button class="back" data-act="nav" data-v="programs">' + ICON.left + ' Programs</button>' +
-      '<section class="card"><div class="eyebrow">' + (p.builtin ? 'Built-in program' : 'Custom program') + (active ? ' · active' : '') + '</div><h2>' + esc(p.name) + '</h2>' +
-      '<div class="muted num">' + p.weeks + ' weeks · ' + p.days.length + ' days/week' + (p.deloadFinal ? ' · deload in the final week' : '') + '</div>' +
-      (p.desc ? '<p class="lead">' + esc(p.desc) + '</p>' : '') +
+    const needDate = p.calendar && !state.settings.surgeryDate;
+    let h = '<button class="back" data-act="nav" data-v="programs">' + ICON.left + ' Plan</button>' +
+      '<section class="card"><div class="eyebrow">' + esc(p.group || '') + '</div><h2>' + esc(p.name) + '</h2><div class="muted">' + esc(p.short || '') + '</div>' +
+      '<p class="lead">' + esc(p.desc || '') + '</p>' +
+      (p.restrictions ? '<div class="remember-in"><b>Remember</b><ul class="plain">' + p.restrictions.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '') +
       (p.notes && p.notes.length ? '<ul class="notes">' + p.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '') +
-      '<div class="btn-row">' + (active ? '<button class="btn ghost" data-act="end-run" data-confirm="Tap again to end this program">End program</button>'
-        : '<button class="btn" data-act="start-run" data-id="' + p.id + '"' + (run ? ' data-confirm="Tap again to switch"' : '') + '>Start this program</button>') +
-      '<button class="btn ghost" data-act="dup-program" data-id="' + p.id + '">Duplicate &amp; edit</button>' +
-      (!p.builtin ? '<button class="btn ghost" data-act="edit-program" data-id="' + p.id + '">Edit</button><button class="btn ghost danger" data-act="del-program" data-id="' + p.id + '" data-confirm="Tap again to delete">Delete</button>' : '') + '</div></section>';
+      (needDate ? '<label class="fld">Surgery date (the rehab phases count weeks from this)<input type="date" id="set-surgery"></label>' : '') +
+      (active ? '<div class="chip go" style="margin-top:12px">Current plan</div>' : '<button class="btn" data-act="start-run" data-id="' + p.id + '">Start ' + esc(p.name.split(':')[0]) + '</button>') + '</section>';
     p.days.forEach(d => {
-      h += '<section class="card"><div class="eyebrow">Day ' + esc(d.id) + '</div><h3>' + esc(d.name) + '</h3>' +
-        d.slots.map(s => '<button class="li" data-act="info" data-ex="' + s.exId + '"><span>' + esc(exName(s.exId)) + (s.ss ? ' <span class="tag ss">SS</span>' : '') + '</span><span class="num muted">' + s.sets + ' × ' + s.low + '–' + s.high + ' · ' + fmtRest(s.rest) + '</span></button>').join('') + '</section>';
+      h += '<section class="card"><div class="eyebrow">' + (p.days.length > 1 ? 'Day ' + esc(d.id) : 'Each session') + ' · about ' + estMins(d) + ' min</div><h3>' + esc(d.name) + '</h3>' +
+        d.slots.map(s => '<button class="li" data-act="info" data-ex="' + s.exId + '"><span>' + esc(exName(s.exId)) + '</span><span class="num muted small">' + fmtTarget(s) + '</span></button>').join('') + '</section>';
     });
     return h;
   }
-
-  // ------------------------------------------------------------ BUILDER
   function viewBuilder() {
     const b = ui.builder;
     if (!b) { ui.view = 'programs'; return viewPrograms(); }
@@ -776,35 +727,23 @@
 
   // ------------------------------------------------------------ MORE
   function viewMore() {
-    const hl = Store.health;
-    const f = E.finished(state.sessions);
-    let h = '<section class="card"><div class="eyebrow">Backup</div><h2>Your data</h2>' +
-      '<p class="muted">Everything is stored on this phone in two places at once, with automatic snapshots. A backup file you keep elsewhere (Google Drive is ideal) is the final safety net.</p>' +
-      '<div class="li"><span>Last backup</span><b>' + (state.lastBackupAt ? fmtDate(state.lastBackupAt) : 'Never') + '</b></div>' +
-      '<div class="btn-row"><button class="btn" data-act="share-backup">Back up / share</button><button class="btn ghost" data-act="export">Download file</button></div>' +
-      '<label class="btn ghost file">Restore from backup file<input type="file" accept=".json,application/json" data-act-change="import"></label>' +
-      '<p class="muted small">Restoring merges with what is already here. Nothing is overwritten, and a snapshot is taken first.</p></section>';
-
-    h += '<section class="card"><div class="eyebrow">Storage health</div>' +
-      health('Main database (IndexedDB)', hl.idb) + health('Mirror copy (localStorage)', hl.ls) +
-      health('Protected from automatic clearing', hl.persisted, hl.persisted ? '' : '<button class="btn-sm ghost" data-act="persist">Request</button>') +
-      '<div class="li"><span>Sessions stored</span><b class="num">' + f.length + '</b></div>' +
-      '<button class="btn ghost" data-act="snaps">' + (ui.snaps ? 'Refresh snapshots' : 'View snapshots') + '</button>' +
-      (ui.snaps ? (ui.snaps.length ? ui.snaps.map(s => '<div class="li"><span>' + fmtDate(s.at) + ' ' + new Date(s.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '<br><small class="muted">' + esc(s.reason) + ' · ' + s.sessions + ' sessions</small></span>' +
-        '<button class="btn-sm ghost" data-act="snap-restore" data-id="' + s.id + '" data-confirm="Restore?">Restore</button></div>').join('') : '<p class="muted small">No snapshots yet.</p>') : '') + '</section>';
-
+    const sd = state.settings.surgeryDate;
+    const iso = sd ? new Date(sd).getFullYear() + '-' + String(new Date(sd).getMonth() + 1).padStart(2, '0') + '-' + String(new Date(sd).getDate()).padStart(2, '0') : '';
+    let h = '<section class="card"><div class="eyebrow">Surgery</div><label class="fld">Surgery date<input type="date" id="set-surgery" value="' + iso + '"></label>' +
+      '<p class="muted small">The rehab phases and their restrictions follow the weeks since this date.</p></section>';
     h += '<section class="card"><div class="eyebrow">Settings</div>' +
-      '<label class="fld">Bodyweight (kg). Used for chin-up, dip and other bodyweight-lift strength estimates<input id="set-bw" inputmode="decimal" value="' + esc(state.settings.bodyweight == null ? '' : state.settings.bodyweight) + '" placeholder="optional"></label>' +
       '<label class="chk"><input type="checkbox" data-set="sound"' + (state.settings.sound ? ' checked' : '') + '> Sound and vibration when rest ends</label>' +
-      '<label class="chk"><input type="checkbox" data-set="wakeLock"' + (state.settings.wakeLock ? ' checked' : '') + '> Keep screen on during workouts</label></section>';
-
+      '<label class="chk"><input type="checkbox" data-set="wakeLock"' + (state.settings.wakeLock ? ' checked' : '') + '> Keep screen on during sessions</label></section>';
+    h += '<section class="card"><div class="eyebrow">Backup</div>' +
+      '<p class="muted">Every check-in and set is saved on this phone, even though the app keeps things simple on screen. A backup file in Google Drive keeps it safe, and you can share it with a physio, or with Claude for a review.</p>' +
+      '<div class="li"><span>Last backup</span><b>' + (state.lastBackupAt ? fmtDate(state.lastBackupAt) : 'Never') + '</b></div>' +
+      '<button class="btn" data-act="share-backup">Back up / share</button>' +
+      '<label class="btn ghost file">Restore from a backup file<input type="file" accept=".json,application/json" data-act-change="import"></label>' +
+      '<button class="btn ghost" data-act="snaps">Restore an earlier version</button>' +
+      (ui.snaps ? (ui.snaps.length ? ui.snaps.slice(0, 10).map(s => '<div class="li"><span>' + fmtDate(s.at) + '<br><small class="muted">' + s.sessions + ' sessions</small></span>' +
+        '<button class="btn-sm ghost" data-act="snap-restore" data-id="' + s.id + '" data-confirm="Restore?">Restore</button></div>').join('') : '<p class="muted small">No earlier versions yet.</p>') : '') + '</section>';
     h += safetyCard(false);
-    h += '<section class="card"><div class="eyebrow">Ask Claude for a review</div>' +
-      '<p class="muted">Tap <b>Back up / share</b> and save the file to Google Drive. In any Claude chat, ask Claude to review your latest ' + APP_NAME + ' backup in Drive, or attach the file directly. Claude can then analyse your history and update your programs.</p></section>';
-
-    h += '<section class="card"><div class="eyebrow">About</div><div class="li"><span>Version</span><b class="num">' + esc(VERSION) + '</b></div>' +
-      '<div class="li"><span>Exercise library</span><b class="num">' + EXERCISES.length + '</b></div>' +
-      '<div class="li"><span>Programs</span><b class="num">' + allPrograms().length + '</b></div>' +
+    h += '<section class="card"><div class="li"><span>Version</span><b class="num">' + esc(VERSION) + '</b></div>' +
       '<button class="btn ghost danger" data-act="wipe" data-confirm="Tap again: erase everything on this phone">Erase all data</button></section>';
     return h;
   }
@@ -826,26 +765,15 @@
   function infoSheet(id) {
     const d = EX[id];
     if (!d) return '<p>Unknown exercise.</p>';
-    const exps = E.exposures(state.sessions, id);
-    const ser = E.liftSeries(state.sessions, id, EX, state.settings.bodyweight);
-    const best = ser.points.reduce((m, p) => Math.max(m, p.e1rm), 0);
-    const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(d.name + ' exercise technique');
-    return '<div class="eyebrow">' + esc(PATTERNS[d.pattern] || '') + ' · ' + esc(d.equip) + '</div><h2>' + esc(d.name) + '</h2>' +
-      (d.note ? '<span class="chip">' + esc(d.note) + '</span>' : '') +
-      '<div class="mmap">' + muscleMap(d.pri, d.sec) + '<div class="mmap-key small"><span><i class="k1"></i>Primary: ' + d.pri.map(m => MUSCLES[m]).join(', ') + '</span>' +
-      (d.sec.length ? '<span><i class="k2"></i>Secondary: ' + d.sec.map(m => MUSCLES[m]).join(', ') + '</span>' : '') + '</div></div>' +
-      (d.care ? '<div class="care">🛟 ' + esc(d.care) + '</div>' : '') + (d.standing ? '<div class="care">🧍 Standing exercise: there is a seated alternative on dizzy days.</div>' : '') +
-      '<a class="btn ghost" href="' + yt + '" target="_blank" rel="noopener">▶ Watch technique videos</a>' +
-      '<h3>How to do it</h3><ol class="steps">' + d.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>' +
-      '<h3>Coaching cues</h3><ul class="cues">' + d.cues.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
-      '<h3>Common mistakes</h3><ul class="cues bad">' + d.mistakes.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
-      '<h3>Your history</h3>' + (exps.length
-        ? '<div class="li"><span>Sessions</span><b class="num">' + exps.length + '</b></div>' + (best ? '<div class="li"><span>Best est. 1RM</span><b class="num">' + kg(Math.round(best)) + '</b></div>' : '') +
-          '<div class="li"><span>Last (' + fmtShort(exps[exps.length - 1].at) + ')</span><b class="num">' + exps[exps.length - 1].sets.map(s => fmtSet(d, s.w, s.r)).join(' · ') + '</b></div>'
-        : '<p class="muted">Not logged yet.</p>');
+    const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(d.name + (d.pattern === 'rehab' ? ' exercise physiotherapy' : ' exercise technique'));
+    return '<div class="eyebrow">How to</div><h2>' + esc(d.name) + '</h2>' +
+      (d.care ? '<div class="care">🛟 ' + esc(d.care) + '</div>' : '') +
+      (d.standing ? '<div class="care">🧍 Standing: rise slowly. On dizzy days the app swaps in a seated version.</div>' : '') +
+      '<ol class="steps">' + d.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>' +
+      '<h3>Tips</h3><ul class="cues">' + d.cues.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+      '<h3>Avoid</h3><ul class="cues bad">' + d.mistakes.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+      '<a class="btn ghost" href="' + yt + '" target="_blank" rel="noopener">▶ Watch videos</a>';
   }
-
-  // Simple front/back body map: primary muscles in solid accent, secondary in tint.
   function muscleMap(pri, sec) {
     const c = m => (pri.indexOf(m) > -1 ? 'm1' : sec.indexOf(m) > -1 ? 'm2' : 'm0');
     const front = (ox) =>
@@ -990,7 +918,7 @@
       case 'home-day': ui.homeDay = +ds.i; return render();
       case 'start-session':
         if (state.active) return setView('workout');
-        ui.sheet = { type: 'checkin', dayIdx: +ds.i, ci: { energy: null, pain: null, dizzy: null, after: null, flare: false, mode: null } };
+        ui.sheet = { type: 'checkin', dayIdx: +ds.i, ci: { energy: null, pain: null, dizzy: null, arm: null, after: null, flare: false, mode: null } };
         return render();
       case 'ci': {
         const ci = ui.sheet && ui.sheet.ci; if (!ci) return;
@@ -1006,12 +934,14 @@
       case 'feel': { const s = state.sessions.find(x => x.id === ui.summary.id); if (s) { s.feel = ds.v; ui.summary.feel = ds.v; save(); render(); } return; }
       case 'open-program': return setView('program', { programId: ds.id });
       case 'start-run': {
+        const target = getProgram(ds.id);
+        if (target && target.calendar && !state.settings.surgeryDate) { ui.programId = ds.id; ui.view = 'program'; render(); return toast('Add the surgery date first'); }
         const now = Date.now();
         const old = activeRun();
         if (old) old.endedAt = now;
         const run = { id: uid(), programId: ds.id, startedAt: now, endedAt: null };
         state.runs.push(run); state.activeRunId = run.id; ui.homeDay = null;
-        save(); toast('Started ' + getProgram(ds.id).name);
+        save(); toast(getProgram(ds.id).name);
         return setView('home');
       }
       case 'end-run': { const r = activeRun(); if (r) r.endedAt = Date.now(); state.activeRunId = null; save(); return setView('home'); }
@@ -1079,6 +1009,14 @@
         save(); render(); return toast('Set removed', 'Undo', 'undo');
       }
       case 'add-set': if (cur) { cur.planned++; save(); render(); } return;
+      case 'skip-ex': {
+        if (!cur) return;
+        ui.undo = clone(a);
+        cur.planned = cur.sets.length;
+        const ni = nextIncomplete(a, a.cursor);
+        if (ni > -1) a.cursor = ni;
+        ui.editing = null; save(); render(); return toast('Skipped', 'Undo', 'undo');
+      }
       case 'del-ex': {
         if (!cur) return;
         ui.undo = clone(a);
@@ -1144,6 +1082,11 @@
     else if (t.dataset.b === 'weeks' && ui.builder) ui.builder.weeks = +t.value;
     else if (t.dataset.b === 'deload' && ui.builder) ui.builder.deloadFinal = t.checked;
     else if (t.dataset.set) { state.settings[t.dataset.set] = t.checked; save(); }
+    else if (t.id === 'set-surgery') {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t.value);
+      state.settings.surgeryDate = m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : null;
+      save(); render(); toast(m ? 'Surgery date saved' : 'Surgery date cleared');
+    }
   });
   // Enter on the weight/reps keyboard logs the set
   app.addEventListener('keydown', ev => {

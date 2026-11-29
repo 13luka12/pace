@@ -45,12 +45,37 @@ t('gap warning at 5 days, not 4', !E.insights({ sessions: [mk('g', now - 4 * DAY
 const st = E.stats({ sessions: [mk('x', now, [lp(60, 12)], { mode: 'gentle', checkin: {} })], runs: [] }, PROGRAMS, now);
 t('pace badges used', E.badgeList() === E.PACE_BADGES);
 t('Listened to Your Body badge', E.earnedBadges(st).indexOf('listen') > -1 && E.earnedBadges(st).indexOf('first') > -1);
-t('Pace 1 has no standing exercises', PROGRAMS[0].days.every(d => d.slots.every(s => !EX[s.exId].standing)));
-t('Pace 2 standing exercises all have seated swaps', PROGRAMS[1].days.every(d => d.slots.every(s => !EX[s.exId].standing || EX[EX[s.exId].seatedAlt])));
-t('every session starts with recumbent/seated cardio', PROGRAMS.every(p => p.days.every(d => EX[d.slots[0].exId].cardio)));
-t('2 days/week, 8 weeks', PROGRAMS.every(p => p.days.length === 2 && p.weeks === 8 && p.deloadFinal));
-t('resistance dose within fibro evidence (1–3 sets, 6–20 reps)', PROGRAMS.every(p => p.days.every(d => d.slots.every(s => EX[s.exId].cardio || EX[s.exId].timed || (s.sets >= 1 && s.sets <= 3 && s.low >= 6 && s.high <= 20)))));
-t('sessions roughly 40–50 min', PROGRAMS.every(p => p.days.every(d => { const m = d.slots.reduce((a, s) => a + (EX[s.exId].cardio ? s.high * 60 * 0.8 : s.sets * (s.rest + 40)), 0) / 60; return m >= 35 && m <= 50; })));
+const gym = PROGRAMS.filter(p => !p.calendar), rehab = PROGRAMS.filter(p => p.calendar);
+t('Pace 1 has no standing exercises', gym[0].days.every(d => d.slots.every(s => !EX[s.exId].standing)));
+t('standing exercises all have seated swaps', PROGRAMS.every(p => p.days.every(d => d.slots.every(s => !EX[s.exId].standing || EX[EX[s.exId].seatedAlt]))));
+t('gym sessions start with recumbent cardio', gym.every(p => p.days.every(d => EX[d.slots[0].exId].cardio)));
+t('gym: 2 days/week, 8 weeks', gym.every(p => p.days.length === 2 && p.weeks === 8 && p.deloadFinal));
+t('gym sessions roughly 40–50 min', gym.every(p => p.days.every(d => { const m = d.slots.reduce((a, s) => a + (EX[s.exId].cardio ? s.high * 60 * 0.8 : s.sets * (s.rest + 40)), 0) / 60; return m >= 35 && m <= 50; })));
+// thoracic outlet safety: nothing overhead, no weight through the arms, no rowing machine, no heavy carrying
+const UNSAFE = ['lat_pulldown', 'machine_shoulder_press', 'ohp', 'seated_db_press', 'rowing_machine', 'incline_push_up', 'push_up', 'dip', 'db_floor_press',
+  'side_plank_knee', 'bird_dog', 'pallof_press', 'dead_bug', 'pull_up', 'weighted_chin_up', 'db_shrug', 'deadlift', 'trap_bar_deadlift', 'rdl', 'hanging_leg_raise'];
+const used = []; PROGRAMS.forEach(p => p.days.forEach(d => d.slots.forEach(s => used.push(s.exId))));
+t('no TOS-unsafe exercises in any program', used.every(id => UNSAFE.indexOf(id) < 0), used.filter(id => UNSAFE.indexOf(id) > -1));
+t('rehab covers weeks 1–8 with no gaps', rehab.length === 3 && rehab[0].fromWeek === 1 && rehab[2].toWeek === 8 && rehab[1].fromWeek === rehab[0].toWeek + 1 && rehab[2].fromWeek === rehab[1].toWeek + 1);
+t('rehab chains to the gym', rehab[0].next === 'rehab-2' && rehab[1].next === 'rehab-3' && rehab[2].next === 'pace-1');
+t('every rehab phase lists restrictions', rehab.every(p => p.restrictions && p.restrictions.length >= 2));
+t('phase 1: arm below shoulder height, cup-of-tea limit', /shoulder height/.test(rehab[0].restrictions.join()) && /cup of tea/.test(rehab[0].restrictions.join()));
+t('phase 1 has no stretching or band work', rehab[0].days[0].slots.every(s => !/stretch|band|glide|opener/.test(s.exId)));
+t('band and nerve work skipped on sore days', PROGRAMS.every(p => p.days.every(d => d.slots.every(s => !/^band_|nerve_glide/.test(s.exId) || s.skipWhenSore))));
+t('rehab exercises are no-load', rehab.every(p => p.days[0].slots.every(s => EX[s.exId].noLoad || ['glute_bridge', 'clamshell'].indexOf(s.exId) > -1)));
+t('fixed rehab targets', rehab.every(p => p.days[0].slots.every(s => s.low === s.high)));
+// calendar progress
+const now2 = Date.now();
+const prg = (days, p) => E.runProgress({ id: 'r', anchor: now2 - days * DAY, startedAt: now2 }, p, [], now2);
+t('day 0 = week 1 of rehab 1', prg(0, rehab[0]).weekSince === 1 && !prg(0, rehab[0]).complete);
+t('day 14 completes rehab 1', prg(14, rehab[0]).complete && prg(14, rehab[1]).weekSince === 3 && !prg(14, rehab[1]).early);
+t('rehab 3 too early at week 4', prg(25, rehab[2]).early);
+// daylight saving: Sydney clocks go forward on Sun 4 Oct 2026. Surgery 1 Oct -> 15 Oct must be exactly week 3.
+{ process.env.TZ = 'Australia/Sydney'; }
+const dst = E.runProgress({ id: 'r', anchor: new Date(2026, 9, 1, 0, 0).getTime(), startedAt: 0 }, rehab[1], [], new Date(2026, 9, 15, 9, 0).getTime());
+t('daylight-saving change does not delay a phase', dst.daysSince === 14 && dst.weekSince === 3 && !dst.early, dst);
+t('future surgery date: negative days', prg(-5, rehab[0]).daysSince === -5);
+t('calendar programs never count as "completed blocks" for badges', E.stats({ sessions: [], runs: [{ id: 'r', programId: 'rehab-1' }] }, PROGRAMS, now2).runsComplete === 0);
 // a symptom-stable user (all full sessions) earns weight increases within one 8-week block (8 exposures per exercise)
 let seed = 3; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
 let hist = [], at = now - 60 * DAY, loads = [];

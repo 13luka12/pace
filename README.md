@@ -1,15 +1,15 @@
 # Pace
 
-A strength-training app for people training with POTS, fibromyalgia, endometriosis and joint hypermobility. Installable PWA that works offline. All data stays on the device.
+A deliberately simple training app for someone training with POTS, fibromyalgia, endometriosis, joint hypermobility and thoracic outlet syndrome (with rib-resection surgery). Installable PWA that works offline. All data stays on the device.
 
-- Programs (`js/programs.js`): Pace 1 (Supported Strength) and Pace 2 (Building Upright), 8 weeks each, 2 days a week, plus custom programs.
-- A check-in before every session (energy, pain, dizziness, delayed after-effects, flare) recommends a Full, Lighter or Gentle session.
-- Conservative progression: aims for 3 reps in reserve, no big jumps, and lighter sessions never count against progression.
-- Symptom tracking chart, joint-care and POTS notes for each exercise, and a safety guide.
+- **Rehab at home (8 weeks after surgery):** three phases set by the surgery date, not sessions done. Weeks 1–2 Protect, 3–5 Gentle stretching, 6–8 Light strength. Each phase shows its restrictions, and the next phase is offered when the date allows.
+- **Gym (after clearance):** Pace 1 and Pace 2, adapted for thoracic outlet: no overhead work, no weight through the arms, no heavy carrying.
+- **Check-in** before each session (energy, pain, dizziness, arm symptoms, after-effects, flare) picks a full, lighter or gentle session.
+- **Simple on purpose:** three tabs (Today, Plan, More). Every check-in and set is still stored, so it can be exported for a physio or Claude.
 
-Not medical advice: use it alongside a doctor or physio.
+Not medical advice. The surgeon's and physio's instructions always come first.
 
 ## Tests
 ```
-cd tests && npm install && npm test
+cd tests && npm install && TZ=Australia/Sydney npm test
 ```

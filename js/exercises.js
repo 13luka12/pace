@@ -381,33 +381,122 @@
     ['Sit tall on a bench with back support, dumbbells at your sides.', 'Curl up without your elbows moving forward.', 'Lower slowly, stopping just short of a locked elbow.'],
     ['Log one dumbbell.', 'Seated keeps it POTS-friendly.'],
     ['Swinging.', 'Hyperextending your elbows at the bottom.']);
+  // ---------------------------------------------------------------- At-home rehab (thoracic outlet / rib resection)
+  // noLoad: nothing to lift, so the app only asks for reps or seconds. inc 0 + fixed rep targets.
+  function r(id, name, pri, flags, steps, cues, avoid, care) {
+    x(id, name, 'rehab', 'home', 'i', pri, [], 1, 2, 30, 0, flags, steps, cues, avoid);
+    var e = LIST[LIST.length - 1]; e.noLoad = true; e.care = care || '';
+  }
+  r('breathing', 'Belly Breathing', ['core'], '',
+    ['Lie on your back or sit supported, one hand on your belly.', 'Breathe in slowly through your nose so your belly (not your chest or shoulders) rises.', 'Breathe out slowly. Count one breath per rep.'],
+    ['Keep your shoulders and neck relaxed. Breathing with the neck muscles adds pressure around the thoracic outlet.'],
+    ['Lifting your shoulders as you breathe in.'], 'Good for POTS symptoms too. Slow breathing can calm a racing heart.');
+  r('chin_tuck', 'Chin Tuck', ['back'], '',
+    ['Sit or lie with your head supported.', 'Gently slide your chin straight back, as if making a double chin.', 'Hold 3 seconds, relax.'],
+    ['Small movement. You should feel a gentle stretch at the base of your skull.'],
+    ['Nodding down instead of sliding back.', 'Forcing it.']);
+  r('neck_rotation', 'Gentle Neck Turns', ['back'], 'side',
+    ['Sit tall.', 'Slowly turn your head to look over one shoulder, only as far as comfortable.', 'Return to centre. Count reps per side.'],
+    ['Stay well inside a comfortable range.'],
+    ['Pushing into pain or pulling at the scar.'], 'Hypermobility: stay mid-range and don\'t chase end range.');
+  r('shoulder_blade_squeeze', 'Shoulder Blade Squeeze', ['back'], '',
+    ['Sit tall with your arms resting by your sides.', 'Gently draw your shoulder blades back and slightly down.', 'Hold 3 seconds, relax.'],
+    ['About 30% effort. It\'s a gentle set, not a hard squeeze.'],
+    ['Shrugging up towards your ears.']);
+  r('shoulder_roll', 'Shoulder Rolls', ['shoulders'], '',
+    ['Sit tall, arms relaxed.', 'Slowly roll your shoulders up, back and down in a small circle.', 'Keep it smooth and pain-free.'],
+    ['Small circles to begin with.'],
+    ['Big forceful circles in the first weeks.']);
+  r('table_slide', 'Table Slide', ['shoulders'], '',
+    ['Sit beside a table with your forearm resting on a towel on it.', 'Slide your arm forward along the table, leaning your body slightly, then slide it back.', 'Weeks 1–2: keep your hand below shoulder height. Later, go further as comfortable.'],
+    ['The table takes the weight of your arm, so your shoulder moves without lifting.', 'Do both arms.'],
+    ['Lifting your arm off the table.', 'Going above shoulder height in weeks 1–2.'], 'Only the range your physio has shown you in the first two weeks.');
+  r('hand_wrist', 'Hand & Wrist Pumps', ['biceps'], '',
+    ['Rest your forearm on a pillow.', 'Make a gentle fist, then spread your fingers wide. Then bend your wrist up and down.', 'Bend and straighten your elbow slowly.'],
+    ['Keeps circulation moving in the arm and hand.'],
+    ['Squeezing hard.']);
+  r('ankle_pumps', 'Ankle Pumps', ['calves'], '',
+    ['Sit or lie down.', 'Point your toes away, then pull them back towards you.', 'Keep a steady rhythm.'],
+    ['Your calf muscles pump blood back up from your legs. Do these before standing up if you have POTS.'],
+    ['Rushing.']);
+  r('walk', 'Gentle Walk', ['quads'], 'timed',
+    ['Walk at an easy pace on a flat route, indoors or out.', 'Let your arms swing naturally. Don\'t carry bags.', 'Stop and sit if you feel light-headed.'],
+    ['Easy pace: you should be able to chat.', 'Log the minutes walked.'],
+    ['Carrying a bag or shopping on your arm.', 'Walking in the heat of the day (POTS).']);
+  r('seated_march', 'Seated Marching', ['quads'], 'timed',
+    ['Sit on a firm chair.', 'Lift one knee then the other in a steady march.', 'Keep your arms resting in your lap.'],
+    ['The seated swap for walking on dizzy days. Log minutes.'],
+    ['Leaning back.']);
+  r('upper_trap_stretch', 'Upper Trap Stretch', ['back'], 'side timed',
+    ['Sit tall, holding the side of the chair seat with one hand.', 'Gently tilt your ear towards the opposite shoulder.', 'Hold for the target seconds, breathing slowly.'],
+    ['A gentle stretch only, with no tingling into the arm. Log seconds per side.'],
+    ['Pulling your head with your hand.', 'Stretching into pins and needles.'], 'If tingling or numbness goes down your arm, ease off straight away.');
+  r('neck_side_stretch', 'Front-of-Neck Side Stretch', ['back'], 'side timed',
+    ['Sit tall with your shoulders relaxed.', 'Tilt your head slightly away and look a little upward.', 'Hold gently, breathing slowly.'],
+    ['Targets the muscles at the front and side of the neck. Very gentle.', 'Log seconds per side.'],
+    ['Forcing range.', 'Holding through arm symptoms.'], 'Your surgeon may have removed some of these muscles. Only do this if your physio has OK\'d it.');
+  r('towel_chest_opener', 'Towel Roll Chest Opener', ['chest'], 'timed',
+    ['Lie on your back on a bed with a rolled towel along your spine.', 'Rest your arms by your sides, palms up, and let your chest open.', 'Breathe slowly and relax for the target time.'],
+    ['Keep your arms low, by your sides. Avoid big out-to-the-side stretches before week 8.', 'Log seconds.'],
+    ['Taking your arms wide and overhead.'], 'Get up by rolling onto your side, and avoid pushing up hard through your arms.');
+  r('stick_flexion', 'Assisted Arm Raise (lying)', ['shoulders'], '',
+    ['Lie on your back holding a broom handle or towel in both hands.', 'Use both arms together to slowly raise it up and back, only as far as comfortable.', 'Lower slowly.'],
+    ['Both arms share the load, so the shoulder moves with little effort.', 'Increase the range gradually over the weeks.'],
+    ['Forcing past comfort.', 'Arching your back.']);
+  r('nerve_glide', 'Nerve Glide (slider)', ['biceps'], 'side',
+    ['Sit tall with your arm out to the side and below shoulder height, elbow bent.', 'Straighten your elbow while you tilt your head towards that arm. Then bend your elbow as you tilt your head away.', 'Smooth and gentle. Count reps per side.'],
+    ['A "slider" moves the nerve without stretching it. You should feel little or nothing.'],
+    ['Holding the stretched position.', 'Doing it if it brings on tingling that lingers.'], 'Only if your physio has shown you. Skip it on days your arm symptoms are up.');
+  r('sit_to_stand', 'Sit to Stand (no hands)', ['quads', 'glutes'], '',
+    ['Sit on a firm chair, arms crossed over your chest.', 'Lean forward and stand up without using your hands.', 'Sit back down slowly.'],
+    ['No pushing through the arms. That is protected for 12 weeks after surgery.', 'Pause sitting before you stand if you feel light-headed.'],
+    ['Pushing off the chair with your hands.', 'Standing up fast.']);
+  r('band_row', 'Light Band Row', ['back'], '',
+    ['Loop a light resistance band around a door handle at waist height. Sit or stand facing it.', 'Pull your elbows back by your sides, squeezing your shoulder blades gently.', 'Return slowly.'],
+    ['Lightest band only. Elbows stay below shoulder height.', 'Stop if it brings on arm symptoms.'],
+    ['Shrugging.', 'Using a heavy band.'], 'Weeks 6–8, if your surgeon and physio agree.');
+  r('band_er', 'Light Band External Rotation', ['shoulders'], 'side',
+    ['Stand or sit side-on to a door with a light band, a towel roll between your elbow and side.', 'Keep your elbow at your side and rotate your forearm outward a short way.', 'Return slowly. Count reps per side.'],
+    ['Small range: no reaching back. Extreme outward rotation stays protected for at least 8 weeks.'],
+    ['Letting your elbow drift away from your side.', 'Rotating to the end of range.'], 'Weeks 6–8, if your surgeon and physio agree.');
+  r('heel_raise_home', 'Heel Raises (fingertip support)', ['calves'], '',
+    ['Stand facing a kitchen bench, fingertips resting on it for balance only.', 'Rise up onto your toes, pause, lower slowly.', 'Keep your knees soft.'],
+    ['Good calf muscle pump for POTS.', 'Fingertips only: no leaning weight through your arms.'],
+    ['Leaning on the bench.']);
+  r('heel_tap', 'Heel Taps (lying)', ['core'], 'side',
+    ['Lie on your back, knees bent, arms resting by your sides.', 'Keeping your lower back gently down, slowly lower one foot to tap the bed, then return.', 'Alternate sides. Count reps per side.'],
+    ['A dead bug with the arms resting, so no shoulder load.'],
+    ['Lower back arching.', 'Holding your breath.']);
 
   // Upright exercises (relevant for orthostatic intolerance / POTS).
   ['back_squat', 'front_squat', 'pause_squat', 'goblet_squat', 'walking_lunge', 'reverse_lunge', 'step_up', 'bulgarian_split_squat', 'deadlift',
    'trap_bar_deadlift', 'rdl', 'db_rdl', 'single_leg_rdl', 'good_morning', 'standing_calf_raise', 'ohp', 'db_lateral_raise', 'cable_lateral_raise',
    'face_pull', 'rear_delt_fly', 'barbell_row', 'tbar_row', 'db_shrug', 'db_curl', 'barbell_curl', 'hammer_curl', 'bayesian_curl', 'tricep_pushdown',
-   'overhead_cable_ext', 'pallof_press', 'cable_fly', 'straight_arm_pulldown', 'box_squat'].forEach(function (id) { var e = LIST.find(function (z) { return z.id === id; }); if (e) e.standing = true; });
+   'overhead_cable_ext', 'pallof_press', 'cable_fly', 'straight_arm_pulldown', 'box_squat', 'walk', 'heel_raise_home', 'sit_to_stand'].forEach(function (id) { var e = LIST.find(function (z) { return z.id === id; }); if (e) e.standing = true; });
   // Seated or lying swap used on dizzy days.
   var SEATED_ALT = { box_squat: 'leg_press', step_up: 'leg_press', standing_calf_raise: 'seated_calf_raise', pallof_press: 'dead_bug', goblet_squat: 'leg_press',
-    db_curl: 'seated_db_curl', face_pull: 'reverse_pec_deck', tricep_pushdown: 'overhead_cable_ext', reverse_lunge: 'leg_press', db_rdl: 'seated_leg_curl', rdl: 'seated_leg_curl' };
+    db_curl: 'seated_db_curl', walk: 'seated_march', heel_raise_home: 'ankle_pumps', sit_to_stand: 'glute_bridge', face_pull: 'reverse_pec_deck', tricep_pushdown: 'overhead_cable_ext', reverse_lunge: 'leg_press', db_rdl: 'seated_leg_curl', rdl: 'seated_leg_curl' };
   Object.keys(SEATED_ALT).forEach(function (k) { var e = LIST.find(function (z) { return z.id === k; }); if (e) e.seatedAlt = SEATED_ALT[k]; });
   // Cardio machines log Level x Minutes.
   LIST.forEach(function (e) { if (e.pattern === 'cardio') { e.cardio = true; e.wLabel = 'Level'; e.rLabel = 'Minutes'; } });
+  // Walking/marching: minutes only, nothing to set.
+  ['walk', 'seated_march'].forEach(function (id) { var e = LIST.find(function (z) { return z.id === id; }); e.cardio = true; e.timed = false; e.rLabel = 'Minutes'; });
   // Joint-care notes for hypermobility, shown on the exercise card and in form tips.
   var CARE = {
     leg_press: 'Stop just short of locking your knees at the top. Keep a soft bend.',
     leg_extension: 'Control the top: no snapping the knee straight. Pause just short of lockout.',
     seated_leg_curl: 'Smooth and controlled. Avoid jerking out of the stretched position.',
     lat_pulldown: 'Stop the top stretch before your shoulders feel loose or "hanging".',
-    chest_supported_row: 'Let your shoulder blades move, but do not let your elbows hyperextend at the bottom.',
-    seated_cable_row: 'Do not let your shoulders get pulled forward at the stretch. Keep them gently set.',
     machine_shoulder_press: 'Use a range that feels stable: stop the bottom at ear level and the top short of lockout.',
     hip_abduction: 'Mid-range only. Do not force the widest position.',
     seated_calf_raise: 'Your calf muscles pump blood back up from your legs: a useful exercise for POTS.',
     standing_calf_raise: 'Calf raises help the calf muscle pump. Hold a rail and keep your knees soft.',
     step_up: 'Use a low box and hold a rail. Stand up slowly, and sit between sets if you get light-headed.',
     pallof_press: 'Keep sets short; sit between sets if you get light-headed.',
-    box_squat: 'Stand up slowly; sit between sets if you get light-headed.'
+    box_squat: 'Stand up slowly and sit between sets if you get light-headed. Hold no weight until your physio clears arm loading.',
+    seated_cable_row: 'Light weight, elbows below shoulder height. Stop if it brings on arm tingling.',
+    chest_supported_row: 'Light weight, elbows below shoulder height. Stop if it brings on arm tingling.',
+    recumbent_bike: 'Rest your hands lightly on the grips. Don\'t brace or pull with your arms.'
   };
   Object.keys(CARE).forEach(function (k) { var e = LIST.find(function (z) { return z.id === k; }); if (e) e.care = CARE[k]; });
 

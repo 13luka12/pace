@@ -213,13 +213,31 @@
     return best;
   }
 
+  // Calendar programs (post-surgery rehab) advance with time since an anchor date (the surgery),
+  // because healing restrictions are time-based, not session-based.
+  function calendarProgress(run, program, sessions, now) {
+    const anchor = dayStart(run.anchor || run.startedAt);
+    // Round, not floor: a day that crosses a daylight-saving change is 23 or 25 hours long.
+    const since = Math.round((dayStart(now) - anchor) / DAY);
+    const weekSince = Math.floor(since / 7) + 1;
+    const span = program.toWeek - program.fromWeek + 1;
+    const phaseStart = anchor + (program.fromWeek - 1) * 7 * DAY;
+    const pct = Math.max(0, Math.min(1, (dayStart(now) - phaseStart) / (span * 7 * DAY)));
+    const done = finished(sessions).filter(s => s.runId === run.id).length;
+    const perWeek = program.perWeek || program.days.length;
+    return { calendar: true, weekSince, daysSince: since, week: Math.max(1, Math.min(span, weekSince - program.fromWeek + 1)), weeks: span,
+      done, total: span * perWeek, complete: weekSince > program.toWeek, early: weekSince < program.fromWeek, pct, deload: false,
+      nextDayIdx: 0, perWeek, thisWeek: sessionsInWeek(sessions, weekStart(now)) };
+  }
+
   function runProgress(run, program, sessions, now) {
+    if (program.calendar) return calendarProgress(run, program, sessions, now);
     const days = program.days.length;
-    const total = program.weeks * days;
+    const total = program.weeks * (program.perWeek || days);
     const rs = finished(sessions).filter(s => s.runId === run.id);
     const done = rs.length;
     const complete = done >= total;
-    const week = Math.min(program.weeks, Math.floor(done / days) + 1);
+    const week = Math.min(program.weeks, Math.floor(done / (program.perWeek || days)) + 1);
     let nextDayIdx = 0;
     if (rs.length) {
       const li = program.days.findIndex(d => d.id === rs[rs.length - 1].dayId);
@@ -228,7 +246,7 @@
     return {
       done, total, week, weeks: program.weeks, complete, pct: Math.min(1, done / total),
       deload: !!program.deloadFinal && !complete && week === program.weeks,
-      nextDayIdx, perWeek: days, thisWeek: sessionsInWeek(sessions, weekStart(now))
+      nextDayIdx, perWeek: program.perWeek || days, thisWeek: sessionsInWeek(sessions, weekStart(now))
     };
   }
 
@@ -316,7 +334,7 @@
     let runsComplete = 0;
     (state.runs || []).forEach(r => {
       const p = byId[r.programId]; if (!p) return;
-      if (sessions.filter(s => s.runId === r.id).length >= p.weeks * p.days.length) runsComplete++;
+      if (!p.calendar && sessions.filter(s => s.runId === r.id).length >= p.weeks * (p.perWeek || p.days.length)) runsComplete++;
     });
     let sets = 0, maxE1rm = 0;
     sessions.forEach(s => (s.exercises || []).forEach(e => validSets(e.sets).forEach(x => { sets++; if (!e.cardio) maxE1rm = Math.max(maxE1rm, e1rm(x.w, x.r)); })));

@@ -137,7 +137,7 @@ t('v2 ids stable (dedupe on re-import)', E.migrateV2(v2, PROGRAMS[1]).sessions[0
 t('v2 rejects junk', E.migrateV2({ foo: 1 }, PROGRAMS[1]) === null);
 
 // library integrity
-t('83 exercises', EXERCISES.length === 83);
+t('103 exercises', EXERCISES.length === 103);
 t('all program slots exist in library', PROGRAMS.every(p => p.days.every(d => d.slots.every(s => EX[s.exId]))));
 t('all muscles valid', EXERCISES.every(e => e.pri.concat(e.sec).every(m => ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core'].indexOf(m) > -1)));
 t('pace programs use library ids', require('../js/programs.js').PROGRAMS.every(p => p.days.every(d => d.slots.every(s => EX[s.exId]))));

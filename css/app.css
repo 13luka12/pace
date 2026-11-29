@@ -310,3 +310,20 @@ section.stats4 { margin-top: 12px; }
 .legend .lp { background: #F08A7E; } .legend .le { background: var(--steel); }
 .safety p { margin-top: 6px; font-size: 14px; color: #C9D3D2; }
 .safety { border-color: rgba(232, 184, 75, .35); }
+
+/* Simple mode */
+.hello h1 { font-size: 30px; }
+.bar1 { height: 8px; border-radius: 4px; background: var(--s3); overflow: hidden; margin-top: 8px; }
+.bar1 i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.remember { border-color: rgba(232, 184, 75, .35); }
+.remember-in { margin-top: 12px; background: var(--s2); border-radius: 10px; padding: 10px 12px; }
+.plain { list-style: none; margin-top: 6px; }
+.plain li { padding: 4px 0 4px 18px; position: relative; color: #D5DDDC; }
+.plain li::before { content: '•'; position: absolute; left: 4px; color: var(--warn); }
+.plainlist { list-style: none; margin: 10px 0 2px; }
+.plainlist li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
+.target { font-size: 22px; font-weight: 800; color: var(--accent); margin: 4px 0 2px; }
+.done-tick { width: 64px; height: 64px; margin: 4px auto 10px; border-radius: 50%; background: var(--accent); color: #0B0E14; font-size: 34px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.exactions.two { grid-template-columns: 1fr 1fr; }
+.small-chips .cib { min-height: 38px; font-size: 13px; }
+.cirec b { display: block; font-size: 15px; }
