@@ -836,7 +836,7 @@ async function loadWx(){
   const c=j.current,h=j.hourly,w=$('wx');w.replaceChildren();
   w.append(el('b',`${Math.round(c.temperature_2m)}°C · RH ${c.relative_humidity_2m}% · wind from ${dirName(c.wind_direction_10m)} ${Math.round(c.wind_speed_10m)} km/h, gusts ${Math.round(c.wind_gusts_10m)}`),el('div',`Pushes fire and smoke towards ${dirName(c.wind_direction_10m+180)}`));
   h.time.forEach((t,i)=>w.append(el('div',`${t.slice(11)}  from ${dirName(h.wind_direction_10m[i])} ${Math.round(h.wind_speed_10m[i])} (gust ${Math.round(h.wind_gusts_10m[i])}) · ${Math.round(h.temperature_2m[i])}°C`,'small')));
-   const from=c.wind_direction_10m, i=h.wind_direction_10m.findIndex(d=>Math.abs((d-from+540)%360-180)>=60), ch=$('change');
+   const from=c.wind_direction_10m, i=h.wind_direction_10m.findIndex(d=>Math.abs((d-from+540)%360-180)>=45), ch=$('change');
   ch.style.display=i<0?'none':'block';
   if(i>=0)ch.textContent=`Forecast wind change about ${h.time[i].slice(11)}: from ${dirName(from)} to ${dirName(h.wind_direction_10m[i])}, gusts ${Math.round(h.wind_gusts_10m[i])} km/h. A fire's side can become its front.`;
  }catch(e){$('wx').textContent='Weather unavailable. Check BoM.';$('change').style.display='none'}

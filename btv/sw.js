@@ -1,5 +1,5 @@
 // Caches the page only, so it opens with poor signal. Live data is never served from here.
-const CACHE = 'btv-v1';
+const CACHE = 'btv-v2';
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.png'])).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
