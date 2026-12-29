@@ -792,7 +792,7 @@ function render(){
  }
  for(const x of near){
   const c=el('details');c.className='card';c.style.borderColor=colour[x.r];if(x.r===0)c.open=true;
-  const s=el('summary');s.append(el('b',[x.p.sourceTitle||x.p.category1,x.p.category2].filter(Boolean).join(' · ')),el('div',`${x.p.location||''} — ${x.d===0?'YOU/SITE INSIDE AREA':x.d.toFixed(0)+' km'}`),el('div',x.p.updated?'Updated '+hm(x.p.updated):'','small'));
+  const s=el('summary');s.append(el('b',([x.p.sourceTitle||x.p.category1,x.p.category2].filter(v=>v&&!/^(undefined|other)$/i.test(v)).join(' · ')||'Incident')),el('div',`${x.p.location||''} — ${x.d===0?'YOU/SITE INSIDE AREA':x.d.toFixed(0)+' km'}`),el('div',x.p.updated?'Updated '+hm(x.p.updated):'','small'));
   c.append(s,el('pre',x.p.text||x.p.action||x.p.status||''));
   const b=el('button','Show on map');b.onclick=()=>{const l=L.geoJSON({type:'Feature',geometry:x.g});map.fitBounds(l.getBounds(),{maxZoom:12})};c.append(b);
   $('list').append(c);
