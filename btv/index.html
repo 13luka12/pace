@@ -666,37 +666,56 @@ svg.leaflet-image-layer.leaflet-interactive path {
 	}
 </style>
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;font:15px/1.35 system-ui,sans-serif;background:#111;color:#eee}
-body{display:flex;flex-direction:column}
-#banner{padding:8px 10px;font-weight:700;background:#444}
-#banner.r{background:#b00020}#banner.o{background:#e65100}#banner.y{background:#ffd600;color:#000}
-#status{padding:4px 10px;font-size:12px;background:#222}#status.bad{background:#b00020}
-#map{flex:1 1 52%;min-height:240px}
-#panel{flex:1 1 48%;overflow:auto;padding:8px 10px}
-nav{display:flex;gap:6px;overflow-x:auto;padding:6px;background:#1b1b1b;flex:none}
-button,nav a{background:#333;color:#eee;border:1px solid #555;border-radius:16px;padding:7px 11px;white-space:nowrap;text-decoration:none;font:inherit;font-size:13px}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font:15px/1.4 system-ui,sans-serif;background:#111;color:#eee}
+body{display:flex;flex-direction:column;height:100dvh}
+#banner{padding:9px 12px;font-weight:700;font-size:16px;background:#444;cursor:pointer}
+#banner.r{background:#b00020}#banner.o{background:#d84315}#banner.y{background:#ffd600;color:#000}
+#status{padding:3px 12px;font-size:12px;background:#222}#status.bad{background:#b00020}
+#wrap{flex:1;position:relative;min-height:0;overflow:hidden}#map{position:absolute;inset:0;background:#222}
+.fab{position:absolute;z-index:1000;right:10px;width:46px;height:46px;border-radius:23px;border:0;background:#1c1c1cee;color:#fff;font-size:21px;box-shadow:0 2px 6px #0008}
+#layers{display:none;position:absolute;z-index:1001;right:64px;top:10px;background:#1c1c1cf5;border-radius:12px;padding:8px;width:230px;max-height:calc(100% - 20px);overflow:auto}
+#layers.open{display:block}
+#layers button{display:block;width:100%;text-align:left;margin:0 0 6px}
+button{background:#333;color:#eee;border:1px solid #555;border-radius:10px;padding:10px 12px;font:inherit;font-size:14px}
 button.on{background:#1565c0;border-color:#64b5f6}
-#sat{display:none;gap:8px;align-items:center;padding:4px 10px;font-size:12px;background:#1b1b1b}
-#sat input{flex:1}
-.card{border-left:6px solid #777;background:#1e1e1e;padding:8px;margin:0 0 8px;border-radius:6px}
-.card pre{white-space:pre-wrap;font:inherit;font-size:13px;margin:6px 0 0}
+#sat{display:none;position:absolute;z-index:1000;left:10px;right:66px;bottom:22px;gap:8px;align-items:center;padding:6px 10px;font-size:12px;background:#1c1c1cee;border-radius:12px}
+#sat input{flex:1;min-width:0}
+#sheet{height:34%;display:flex;flex-direction:column;background:#161616;border-top:1px solid #444;transition:height .2s}
+body.big #sheet{height:72%}body.mini #sheet{height:46px}
+#tabs{display:flex;flex:none}
+#tabs button{flex:1;border-radius:0;border:0;border-bottom:3px solid transparent;background:none;height:44px}
+#tabs button.on{border-bottom-color:#64b5f6;background:none;font-weight:700}
+#tabs #size{flex:0 0 54px}
+.tab{display:none;overflow:auto;padding:8px 10px;flex:1}.tab.on{display:block}
+.card{border-left:6px solid #777;background:#222;padding:10px;margin:0 0 8px;border-radius:8px}
+.card pre{white-space:pre-wrap;font:inherit;font-size:13px;margin:8px 0}
 .small{font-size:12px;color:#bbb}a{color:#90caf9}
-h2{font-size:14px;margin:6px 0}
+#tab-links a{display:block;padding:11px 0;border-bottom:1px solid #333}
+h2{font-size:13px;margin:10px 0 6px;color:#bbb}
+.pin{display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px #000a;font-size:14px;line-height:1}
+.pin.w{border-radius:7px;font-weight:900;font-size:17px;color:#000}
 </style></head><body>
 <div id="banner">Loading VicEmergency…</div>
 <div id="status">Unofficial aid. VicEmergency app is the authority. Emergency: 000.</div>
-<nav id="bar"></nav>
-<div id="sat"><button id="play">▶</button><input id="t" type="range" min="0" max="18" value="18"><span id="tl"></span></div>
-<div id="map"></div>
-<div id="panel">
- <div id="change" class="card" style="display:none;border-color:#ff6d00;font-weight:700"></div>
- <h2>Wind and weather at the site (model forecast, not observed)</h2><div class="card" id="wx">Loading…</div>
- <h2>VicEmergency within 50 km (most severe first)</h2><div id="list">Loading…</div>
- <p class="small">Satellite and hotspots are delayed and can miss fires, especially under cloud or smoke. No hotspot does not mean no fire. Distances are straight-line from the Barunah Plains homestead (or your location), to the nearest mapped point.</p>
- <p><a href="https://emergency.vic.gov.au/respond/">VicEmergency</a> · <a href="tel:1800226226">Hotline 1800 226 226</a> · <a href="https://traffic.transport.vic.gov.au/">VicTraffic roads</a> · <a href="https://www.cfa.vic.gov.au/warnings-restrictions/fire-bans-ratings-and-restrictions">CFA fire danger</a> · <a href="https://www.bom.gov.au/products/IDR023.loop.shtml">BoM Melbourne radar</a> · <a href="https://www.bom.gov.au/vic/warnings/">BoM warnings</a></p>
+<div id="wrap">
+ <div id="map"></div>
+ <button class="fab" id="lb" style="top:10px" aria-label="Map layers">🗂</button>
+ <button class="fab" id="loc" style="top:64px" aria-label="My location">◎</button>
+ <button class="fab" id="home" style="top:118px" aria-label="Festival site">⌂</button>
+ <button class="fab" id="rf" style="top:172px" aria-label="Refresh">⟳</button>
+ <div id="layers"></div>
+ <div id="sat"><button id="play">▶</button><input id="t" type="range" min="0" max="18" value="18"><span id="tl"></span></div>
+</div>
+<div id="sheet">
+ <div id="tabs"><button data-t="events" class="on">Events</button><button data-t="wind">Wind</button><button data-t="links">Help &amp; links</button><button id="size" aria-label="Resize panel">▲</button></div>
+ <div class="tab on" id="tab-events"><div id="list">Loading…</div>
+  <p class="small">Satellite base imagery is archive, not live. Live layers are delayed and can miss fires. No hotspot does not mean no fire.</p></div>
+ <div class="tab" id="tab-wind"><div id="change" class="card" style="display:none;border-color:#ff6d00;font-weight:700"></div>
+  <div class="small">Model forecast for the festival site, not observed. km/h.</div><div class="card" id="wx">Loading…</div></div>
+ <div class="tab" id="tab-links"><a href="https://emergency.vic.gov.au/respond/">VicEmergency</a><a href="tel:1800226226">Hotline 1800 226 226</a><a href="https://traffic.transport.vic.gov.au/">VicTraffic roads</a><a href="https://www.cfa.vic.gov.au/warnings-restrictions/fire-bans-ratings-and-restrictions">CFA fire danger</a><a href="https://www.bom.gov.au/products/IDR023.loop.shtml">BoM Melbourne radar</a><a href="https://www.bom.gov.au/vic/warnings/">BoM warnings</a>
  <h2>Other tools (open separately)</h2>
- <p><a href="https://map.blitzortung.org/#9/-38.067/143.873">Live lightning (community network)</a> · <a href="https://globe.adsbexchange.com/?lat=-38.067&lon=143.873&zoom=10">Aircraft overhead (circling can mean firebombing)</a> · <a href="https://www.epa.vic.gov.au/airwatch">EPA smoke / air quality</a> · <a href="https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@143.87,-38.07,10z">NASA fire map</a> · <a href="https://kanari.io/">kanari early detections (unofficial)</a></p>
- <p><b>Emergency radio (Colac area):</b> ABC 774 AM, 594 AM or 107.9 FM. Works when mobile data does not.</p>
+ <a href="https://map.blitzortung.org/#9/-38.067/143.873">Live lightning (community network)</a><a href="https://globe.adsbexchange.com/?lat=-38.067&lon=143.873&zoom=10">Aircraft overhead (circling can mean firebombing)</a><a href="https://www.epa.vic.gov.au/airwatch">EPA smoke / air quality</a><a href="https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@143.87,-38.07,10z">NASA fire map</a><a href="https://kanari.io/">kanari early detections (unofficial)</a>
+ <b>Emergency radio (Colac area):</b> ABC 774 AM, 594 AM or 107.9 FM. Works when mobile data does not.</div>
 </div>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -715,12 +734,14 @@ const dirName=d=>['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW'
 
 const map=L.map('map',{zoomControl:false}).setView(SITE,10);
 const esri=n=>`https://server.arcgisonline.com/ArcGIS/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`;
-const streets=L.tileLayer(esri('World_Street_Map'),{attribution:'Esri'}).addTo(map);
-const aerial=L.tileLayer(esri('World_Imagery'),{attribution:'Esri imagery (old, not live)'});
+map.createPane('labels').style.zIndex=350;map.getPane('labels').style.pointerEvents='none';
+const streets=L.tileLayer(esri('World_Street_Map'),{attribution:'Esri'});
+const aerial=L.layerGroup([L.tileLayer(esri('World_Imagery'),{attribution:'Esri, Maxar imagery (archive)',maxNativeZoom:17})]).addTo(map);
+const labels=L.layerGroup(['Reference/World_Transportation','Reference/World_Boundaries_and_Places'].map(n=>L.tileLayer(esri(n),{pane:'labels',maxNativeZoom:17}))).addTo(map);
 map.createPane('over').style.zIndex=250;
 const gibs=(layer,time,level,ext)=>L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${layer}/default/${time}/GoogleMapsCompatible_Level${level}/{z}/{y}/{x}.${ext}`,{pane:'over',maxNativeZoom:level,opacity:.75,attribution:'NASA GIBS'});
 L.circle(SITE,{radius:R*1000,color:'#64b5f6',weight:1,fill:false,dashArray:'6',interactive:false}).addTo(map);
-L.circleMarker(SITE,{radius:7,color:'#fff',fillColor:'#1565c0',fillOpacity:1}).addTo(map).bindTooltip('BTV (approx.)');
+L.marker(SITE,{zIndexOffset:2000,icon:L.divIcon({className:'',html:'<div class="pin" style="width:30px;height:30px;background:#1565c0">⛺</div>',iconSize:[30,30]})}).addTo(map).bindTooltip('BTV (approx.)',{permanent:true,direction:'bottom',offset:[0,14]});
 const warnLayer=L.layerGroup().addTo(map), hotLayer=L.layerGroup().addTo(map);
 
 /* satellite */
@@ -756,18 +777,30 @@ async function drawRadar(on){
  }catch(e){alert('Radar unavailable. Use the BoM radar link below.')}
 }
 
-/* buttons */
-function btn(label,fn){const b=el('button',label);b.onclick=()=>fn(b);$('bar').append(b);return b}
+/* controls */
+function btn(label,fn){const b=el('button',label);b.onclick=()=>fn(b);$('layers').append(b);return b}
+const toggle=(layer,on)=>on?layer.addTo(map):map.removeLayer(layer);
+btn('Roads and place names',b=>toggle(labels,b.classList.toggle('on'))).classList.add('on');
+btn('Street map instead of satellite',b=>{const on=b.classList.toggle('on');toggle(aerial,!on);toggle(streets,on)});
+btn('Trees down and other incidents',b=>{showOther=b.classList.toggle('on');render()}).classList.add('on');
 const satBtns={};
-for(const [k,label] of [['vis','Smoke (live visible)'],['ir','Infrared (night)'],['pass','Today’s detail pass']])
+for(const [k,label] of [['vis','Live smoke (delayed)'],['ir','Live infrared (night)'],['pass','Today’s satellite pass']])
  satBtns[k]=btn(label,()=>{mode=mode===k?null:k;Object.entries(satBtns).forEach(([n,b])=>b.classList.toggle('on',n===mode));drawSat()});
-btn('Hotspots',b=>{const on=b.classList.toggle('on');on?hotLayer.addTo(map):map.removeLayer(hotLayer)}).classList.add('on');
+btn('Fire hotspots',b=>toggle(hotLayer,b.classList.toggle('on'))).classList.add('on');
 btn('Rain radar',b=>drawRadar(b.classList.toggle('on')));
-btn('Aerial base',b=>{const on=b.classList.toggle('on');map.removeLayer(on?streets:aerial);(on?aerial:streets).addTo(map)});
-btn('My location',()=>{if(!navigator.geolocation)return alert('No location access');
- navigator.geolocation.getCurrentPosition(p=>{ref=[p.coords.latitude,p.coords.longitude];L.circleMarker(ref,{radius:6,color:'#fff',fillColor:'#00c853',fillOpacity:1}).addTo(map);map.setView(ref,11);render()},()=>alert('Location blocked for this file. Distances stay measured from the site.'))});
-btn('Site',()=>{ref=SITE;map.setView(SITE,10);render()});
-btn('⟳ Refresh',()=>refresh());
+$('lb').onclick=()=>$('layers').classList.toggle('open');
+map.on('click',()=>$('layers').classList.remove('open'));
+let me=null;
+$('loc').onclick=()=>{if(!navigator.geolocation)return alert('No location access');
+ navigator.geolocation.getCurrentPosition(p=>{ref=[p.coords.latitude,p.coords.longitude];if(me)map.removeLayer(me);me=L.circleMarker(ref,{radius:8,color:'#fff',weight:3,fillColor:'#00c853',fillOpacity:1}).addTo(map);map.setView(ref,13);render()},()=>alert('Location is blocked. Distances stay measured from the festival site.'),{enableHighAccuracy:true,timeout:15000})};
+$('home').onclick=()=>{ref=SITE;map.setView(SITE,12);render()};
+$('rf').onclick=()=>refresh();
+function tab(n){document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id==='tab-'+n));document.querySelectorAll('[data-t]').forEach(e=>e.classList.toggle('on',e.dataset.t===n));document.body.classList.remove('mini')}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab(b.dataset.t);setTimeout(()=>map.invalidateSize(),250)});
+$('size').onclick=()=>{const c=document.body.classList;if(c.contains('big')){c.remove('big');c.add('mini')}else if(c.contains('mini'))c.remove('mini');else c.add('big');
+ $('size').textContent=c.contains('big')?'▼':'▲';setTimeout(()=>map.invalidateSize(),250)};
+$('banner').onclick=()=>{tab('events');document.body.classList.add('big');$('tab-events').scrollTop=0;setTimeout(()=>map.invalidateSize(),250)};
+let showOther=true;
 
 /* VicEmergency */
 const rank=p=>{const s=(p.category1||'')+' '+(p.sourceTitle||'');return /emergency warning|evacuate/i.test(s)?0:/watch/i.test(s)?1:/advice/i.test(s)?2:3};
@@ -780,23 +813,38 @@ function dist(g,from){let d=Infinity;for(const p of parts(g)){
  const pts=p.type==='Point'?[p.coordinates]:p.type==='LineString'?p.coordinates:p.coordinates[0];
  for(const [x,y] of pts)d=Math.min(d,km(from,[y,x]))}return d}
 
+const title=p=>[p.sourceTitle||p.category1,p.category2].filter(v=>v&&!/^(undefined|other)$/i.test(v)).join(' · ')||'Incident';
+const symbol=p=>{const t=[p.category1,p.category2,p.sourceTitle].join(' ');return /tree/i.test(t)?'🌳':/fire ban|danger rating/i.test(t)?'⛔':/fire/i.test(t)?'🔥':/road|accident|traffic|vehicle/i.test(t)?'🚧':/weather|wind|storm|gale|heat/i.test(t)?'💨':/damage|building/i.test(t)?'🏚':'ℹ'};
+const broad=p=>/fire ban|danger rating|weather warning|gale|marine/i.test([p.category1,p.category2,p.sourceTitle].join(' '));
+function points(g){return parts(g).filter(p=>p.type==='Point').map(p=>[p.coordinates[1],p.coordinates[0]])}
+const cards=new Map();
+function showOnMap(x){const l=L.geoJSON({type:'Feature',geometry:x.g}),p=points(x.g);document.body.classList.remove('big','mini');$('size').textContent='▲';
+ setTimeout(()=>{map.invalidateSize();p.length?map.setView(p[0],14):map.fitBounds(l.getBounds(),{maxZoom:14})},250)}
+function select(x){tab('events');const c=cards.get(x);if(!c)return;c.open=true;setTimeout(()=>{map.invalidateSize();c.scrollIntoView({block:'start',behavior:'smooth'})},250)}
 function render(){
  if(!events)return;
  const all=events.map(f=>({p:f.properties,g:f.geometry,d:dist(f.geometry,ref),s:dist(f.geometry,SITE),r:rank(f.properties)}));
- const near=all.filter(x=>x.s<=R||x.d<=10).sort((a,b)=>a.r-b.r||a.d-b.d);
- warnLayer.clearLayers();$('list').replaceChildren();
+ const near=all.filter(x=>(x.s<=R||x.d<=10)&&(showOther||x.r<3||/fire/i.test(x.p.category1+x.p.category2))).sort((a,b)=>a.r-b.r||a.d-b.d);
+ const open=new Set([...cards].filter(([,c])=>c.open).map(([x])=>x.p.id));
+ const scroll=$('tab-events').scrollTop;
+ warnLayer.clearLayers();cards.clear();$('list').replaceChildren();
  for(const x of [...near].reverse()){
-  L.geoJSON({type:'Feature',geometry:x.g},{style:{color:colour[x.r],weight:2,fillOpacity:x.r<2?.3:.1},
-   pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:x.r<2?9:5,color:'#000',weight:1,fillColor:colour[x.r],fillOpacity:1})})
-   .bindPopup(el('b',[x.p.sourceTitle||x.p.category1,x.p.location].filter(Boolean).join(': '))).addTo(warnLayer);
+  if(broad(x.p))continue;
+  L.geoJSON({type:'Feature',geometry:x.g},{filter:f=>true,style:{color:colour[x.r],weight:3,fillOpacity:x.r<2?.22:.07},
+   pointToLayer:(f,ll)=>L.layerGroup()}).on('click',()=>select(x)).addTo(warnLayer);
+  const n=x.r<3?32:26;
+  for(const ll of points(x.g))L.marker(ll,{zIndexOffset:(3-x.r)*300,title:title(x.p),icon:L.divIcon({className:'',iconSize:[n,n],
+    html:`<div class="pin${x.r<3?' w':''}" style="width:${n}px;height:${n}px;background:${x.r<3?colour[x.r]:'#263238'}">${x.r<3?'!':symbol(x.p)}</div>`})})
+   .on('click',()=>select(x)).addTo(warnLayer);
  }
  for(const x of near){
-  const c=el('details');c.className='card';c.style.borderColor=colour[x.r];if(x.r===0)c.open=true;
-  const s=el('summary');s.append(el('b',([x.p.sourceTitle||x.p.category1,x.p.category2].filter(v=>v&&!/^(undefined|other)$/i.test(v)).join(' · ')||'Incident')),el('div',`${x.p.location||''} — ${x.d===0?'YOU/SITE INSIDE AREA':x.d.toFixed(0)+' km'}`),el('div',x.p.updated?'Updated '+hm(x.p.updated):'','small'));
+  const c=el('details');c.className='card';c.style.borderColor=colour[x.r];if(x.r===0||open.has(x.p.id))c.open=true;
+  const s=el('summary');s.append(el('b',(x.r<3?'':symbol(x.p)+' ')+title(x.p)),el('div',`${x.p.location||''} — ${x.d===0?'INSIDE AREA':x.d.toFixed(0)+' km'}`),el('div',x.p.updated?'Updated '+hm(x.p.updated):'','small'));
   c.append(s,el('pre',x.p.text||x.p.action||x.p.status||''));
-  const b=el('button','Show on map');b.onclick=()=>{const l=L.geoJSON({type:'Feature',geometry:x.g});map.fitBounds(l.getBounds(),{maxZoom:12})};c.append(b);
-  $('list').append(c);
+  if(!broad(x.p)){const b=el('button','Show on map');b.onclick=()=>showOnMap(x);c.append(b)}
+  cards.set(x,c);$('list').append(c);
  }
+ $('tab-events').scrollTop=scroll;
  if(!near.length)$('list').textContent='Nothing listed in the feed within 50 km. Confirm in the VicEmergency app.';
  const top=near.find(x=>x.r<3), b=$('banner');
  b.className=top?['r','o','y'][top.r]:'';
@@ -806,11 +854,19 @@ function render(){
  if(seen&&[...keys].some(k=>!seen.has(k))&&navigator.vibrate)navigator.vibrate([500,200,500,200,500]);
  seen=keys;
 }
+let busy=false,retry=null;
 async function loadEvents(){
- try{const res=await fetch('https://emergency.vic.gov.au/public/events-geojson.json',{cache:'no-store'});
-  if(!res.ok)throw 0;events=(await res.json()).features;lastOK=Date.now();render();
+ if(busy)return;busy=true;clearTimeout(retry);
+ const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),25000);
+ try{const res=await fetch('https://emergency.vic.gov.au/public/events-geojson.json',{cache:'no-store',signal:ctl.signal});
+  if(!res.ok)throw new Error('server said '+res.status);events=(await res.json()).features;lastOK=Date.now();render();
   try{localStorage.setItem('btv-feed',JSON.stringify({t:lastOK,events:events.filter(f=>dist(f.geometry,SITE)<=80)}))}catch(e){}
- }catch(e){ if(!events){$('banner').className='r';$('banner').textContent='VicEmergency feed NOT loading here. Use the VicEmergency app.';$('list').textContent='Feed unavailable: this does NOT mean there are no warnings.'} }
+ }catch(e){
+  const why=ctl.signal.aborted?'timed out (weak signal?)':!navigator.onLine?'phone is offline':e.message;
+  retry=setTimeout(loadEvents,15000);
+  if(!events){$('banner').className='r';$('banner').textContent='Warnings NOT loading: '+why+'. Use the VicEmergency app.';
+   $('list').textContent='Feed unavailable: this does NOT mean there are no warnings. Retrying every 15 seconds.'+(location.protocol==='https:'?'':' You are using the downloaded file: open https://13luka12.github.io/pace/btv/ in Chrome instead.')} }
+ finally{clearTimeout(to);busy=false}
  health();
 }
 function health(){const s=$('status'),age=lastOK?Math.round((Date.now()-lastOK)/60000):null;
@@ -836,7 +892,7 @@ async function loadWx(){
   const c=j.current,h=j.hourly,w=$('wx');w.replaceChildren();
   w.append(el('b',`${Math.round(c.temperature_2m)}°C · RH ${c.relative_humidity_2m}% · wind from ${dirName(c.wind_direction_10m)} ${Math.round(c.wind_speed_10m)} km/h, gusts ${Math.round(c.wind_gusts_10m)}`),el('div',`Pushes fire and smoke towards ${dirName(c.wind_direction_10m+180)}`));
   h.time.forEach((t,i)=>w.append(el('div',`${t.slice(11)}  from ${dirName(h.wind_direction_10m[i])} ${Math.round(h.wind_speed_10m[i])} (gust ${Math.round(h.wind_gusts_10m[i])}) · ${Math.round(h.temperature_2m[i])}°C`,'small')));
-   const from=c.wind_direction_10m, i=h.wind_direction_10m.findIndex(d=>Math.abs((d-from+540)%360-180)>=45), ch=$('change');
+   const from=c.wind_direction_10m, i=h.wind_direction_10m.findIndex(d=>Math.abs((d-from+540)%360-180)>=35), ch=$('change');
   ch.style.display=i<0?'none':'block';
   if(i>=0)ch.textContent=`Forecast wind change about ${h.time[i].slice(11)}: from ${dirName(from)} to ${dirName(h.wind_direction_10m[i])}, gusts ${Math.round(h.wind_gusts_10m[i])} km/h. A fire's side can become its front.`;
  }catch(e){$('wx').textContent='Weather unavailable. Check BoM.';$('change').style.display='none'}
